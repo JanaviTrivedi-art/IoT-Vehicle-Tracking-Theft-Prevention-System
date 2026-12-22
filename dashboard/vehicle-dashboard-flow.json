@@ -1,0 +1,385 @@
+[
+  {
+    "id": "d5b6c48f21000001",
+    "type": "tab",
+    "label": "Vehicle Command Centre",
+    "disabled": false,
+    "info": "Dark, responsive vehicle tracking dashboard using FlowFuse Dashboard 2.0."
+  },
+  {
+    "id": "d5b6c48f21000002",
+    "type": "mqtt-broker",
+    "name": "HiveMQ Vehicle Broker",
+    "broker": "broker.hivemq.com",
+    "port": "1883",
+    "clientid": "",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "birthQos": "0",
+    "birthPayload": "",
+    "birthMsg": {},
+    "closeTopic": "",
+    "closeQos": "0",
+    "closePayload": "",
+    "closeMsg": {},
+    "willTopic": "",
+    "willQos": "0",
+    "willPayload": "",
+    "willMsg": {},
+    "userProps": "",
+    "sessionExpiry": ""
+  },
+  {
+    "id": "d5b6c48f21000003",
+    "type": "ui-base",
+    "name": "Vehicle Command Centre",
+    "path": "/dashboard",
+    "appIcon": "",
+    "includeClientData": true,
+    "acceptsClientConfig": [
+      "ui-notification",
+      "ui-control"
+    ],
+    "showPathInSidebar": false,
+    "headerContent": "page",
+    "navigationStyle": "default",
+    "title": "VEHICLE COMMAND CENTRE",
+    "showReconnectNotification": true,
+    "notificationDisplayTime": 2,
+    "showDisconnectNotification": true,
+    "allowInstall": false
+  },
+  {
+    "id": "d5b6c48f21000004",
+    "type": "ui-theme",
+    "name": "Cyber Green",
+    "colors": {
+      "surface": "#0b1712",
+      "primary": "#9dff42",
+      "bgPage": "#07100d",
+      "groupBg": "#08130e",
+      "groupOutline": "#183322"
+    },
+    "sizes": {
+      "density": "comfortable",
+      "pagePadding": "16px",
+      "groupGap": "14px",
+      "groupBorderRadius": "2px",
+      "widgetGap": "12px"
+    }
+  },
+  {
+    "id": "d5b6c48f21000005",
+    "type": "ui-page",
+    "name": "Vehicle Tracking",
+    "ui": "d5b6c48f21000003",
+    "path": "/tracking",
+    "icon": "mdi-map-marker-radius",
+    "layout": "grid",
+    "theme": "d5b6c48f21000004",
+    "breakpoints": [
+      {
+        "name": "Default",
+        "px": 0,
+        "cols": 3
+      },
+      {
+        "name": "Tablet",
+        "px": 576,
+        "cols": 6
+      },
+      {
+        "name": "Small Desktop",
+        "px": 768,
+        "cols": 9
+      },
+      {
+        "name": "Desktop",
+        "px": 1024,
+        "cols": 12
+      }
+    ],
+    "order": 1,
+    "className": ""
+  },
+  {
+    "id": "d5b6c48f21000006",
+    "type": "ui-group",
+    "name": "Command Centre",
+    "page": "d5b6c48f21000005",
+    "width": "12",
+    "height": 1,
+    "order": 1,
+    "showTitle": false,
+    "className": ""
+  },
+  {
+    "id": "d5b6c48f21000007",
+    "type": "mqtt in",
+    "z": "d5b6c48f21000001",
+    "name": "Vehicle location",
+    "topic": "vehicle123/location",
+    "qos": "1",
+    "datatype": "utf8",
+    "broker": "d5b6c48f21000002",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 120,
+    "wires": [
+      [
+        "d5b6c48f21000008"
+      ]
+    ]
+  },
+  {
+    "id": "d5b6c48f21000008",
+    "type": "json",
+    "z": "d5b6c48f21000001",
+    "name": "Parse location JSON",
+    "property": "payload",
+    "action": "",
+    "pretty": false,
+    "x": 360,
+    "y": 120,
+    "wires": [
+      [
+        "d5b6c48f21000009"
+      ]
+    ]
+  },
+  {
+    "id": "d5b6c48f21000009",
+    "type": "function",
+    "z": "d5b6c48f21000001",
+    "name": "Validate firmware location fields",
+    "func": "const p = msg.payload;\nif (!p || typeof p !== 'object' || Array.isArray(p)) {\n    node.warn('Location payload is not a JSON object');\n    return null;\n}\nconst numericReq = ['latitude', 'longitude', 'speed'];\nfor (const key of numericReq) {\n    if (typeof p[key] !== 'number' || !Number.isFinite(p[key])) {\n        node.warn('Location payload has missing or invalid field: ' + key);\n        return null;\n    }\n}\n// Compute Haversine distance from home if an older sketch omits \"distance\"\nlet distance = p.distance;\nif (typeof distance !== 'number' || !Number.isFinite(distance) || distance < 0) {\n    const HOME_LAT = 22.0797, HOME_LON = 82.1391;\n    const R = 6371000.0, k = Math.PI / 180.0;\n    const x = (p.latitude - HOME_LAT) * k;\n    const y = (p.longitude - HOME_LON) * k;\n    const h = Math.sin(x / 2) * Math.sin(x / 2) +\n              Math.cos(HOME_LAT * k) * Math.cos(p.latitude * k) * Math.sin(y / 2) * Math.sin(y / 2);\n    distance = R * 2 * Math.atan2(Math.sqrt(Math.min(1, h)), Math.sqrt(Math.max(0, 1 - h)));\n}\nif (p.latitude < -90 || p.latitude > 90 || p.longitude < -180 || p.longitude > 180 || p.speed < 0 || typeof p.locked !== 'boolean') {\n    node.warn('Location payload values are outside valid ranges or locked is not boolean');\n    return null;\n}\nconst ts = Date.now();\nconst loc = {\n    kind: 'location',\n    latitude: p.latitude,\n    longitude: p.longitude,\n    speed: p.speed,\n    distance: Math.round(distance * 100) / 100,\n    locked: p.locked,\n    source: typeof p.source === 'string' ? p.source : 'mqtt',\n    ts: ts\n};\nif (typeof p.alert === 'boolean') {\n    loc.alert = p.alert;\n}\nconst state = flow.get('vtState') || { alerts: [], tripHistory: [], alertActive: false, mqtt: null, location: null };\nstate.location = loc;\nif (typeof p.alert === 'boolean') {\n    state.alertActive = p.alert;\n}\nstate.mqtt = { text: 'CONNECTED', connected: true, source: 'Vehicle location' };\nif (!Array.isArray(state.tripHistory)) state.tripHistory = [];\nstate.tripHistory.unshift({\n    ts: ts,\n    latitude: loc.latitude,\n    longitude: loc.longitude,\n    speed: loc.speed,\n    distance: loc.distance,\n    locked: loc.locked\n});\nif (state.tripHistory.length > 20) state.tripHistory.length = 20;\nflow.set('vtState', state);\nmsg.payload = loc;\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 610,
+    "y": 120,
+    "wires": [
+      [
+        "d5b6c48f2100000a"
+      ]
+    ]
+  },
+  {
+    "id": "d5b6c48f2100000a",
+    "type": "ui-template",
+    "z": "d5b6c48f21000001",
+    "group": "d5b6c48f21000006",
+    "name": "Vehicle Command Centre UI",
+    "order": 1,
+    "width": 12,
+    "height": 24,
+    "format": "<template>\n  <main class=\"vt-dashboard\">\n    <header class=\"vt-header\">\n      <div class=\"vt-brand\">\n        <div class=\"vt-brand-mark\" aria-hidden=\"true\">V<span></span></div>\n        <div>\n          <p class=\"vt-eyebrow\">SECURE MOBILITY NETWORK <span> / </span> INDIA · SIMULATION</p>\n          <h1>VEHICLE <strong>COMMAND</strong></h1>\n        </div>\n      </div>\n      <div class=\"vt-header-status\">\n        <div class=\"vt-status-pill\" :class=\"mqttConnected ? 'is-online' : 'is-offline'\">\n          <i class=\"vt-status-dot\"></i>\n          <span>BROKER</span>\n          <b>{{ mqttLabel }}</b>\n        </div>\n        <div class=\"vt-status-pill\" :class=\"gpsTone\">\n          <i class=\"vt-status-dot\"></i>\n          <span>ESP32 LIVE</span>\n          <b>{{ gpsLabel }}</b>\n        </div>\n        <div class=\"vt-clock\">{{ currentTime }}</div>\n      </div>\n    </header>\n\n    <div v-if=\"isCachedOrOffline\" class=\"vt-live-banner\">\n      <span class=\"vt-banner-dot\"></span>\n      <span>{{ liveBannerText }}</span>\n    </div>\n\n    <section class=\"vt-metrics\" aria-label=\"Vehicle telemetry\">\n      <article class=\"vt-card vt-speed-card\">\n        <div class=\"vt-card-head\"><span>VEHICLE SPEED</span><span class=\"vt-card-icon\">↗</span></div>\n        <div class=\"vt-speed-value\">{{ speedText }}<small v-if=\"telemetry\"> km/h</small></div>\n        <div class=\"vt-speed-track\"><span :style=\"{ width: speedPercent + '%' }\"></span></div>\n        <div class=\"vt-card-foot\"><span>SIMULATED TELEMETRY</span><span>{{ telemetry ? (telemetry.locked ? 'HALTED (LOCKED)' : 'STREAMING') : 'AWAITING SIGNAL' }}</span></div>\n      </article>\n\n      <article class=\"vt-card\">\n        <div class=\"vt-card-head\"><span>LATITUDE</span><span class=\"vt-card-icon\">⌖</span></div>\n        <div class=\"vt-metric-value\">{{ latitudeText }}</div>\n        <div class=\"vt-card-foot\"><span>GPS COORDINATE</span><span>{{ telemetry ? '° N/S' : 'NO FIX DATA' }}</span></div>\n      </article>\n\n      <article class=\"vt-card\">\n        <div class=\"vt-card-head\"><span>LONGITUDE</span><span class=\"vt-card-icon\">⌖</span></div>\n        <div class=\"vt-metric-value\">{{ longitudeText }}</div>\n        <div class=\"vt-card-foot\"><span>GPS COORDINATE</span><span>{{ telemetry ? '° E/W' : 'NO FIX DATA' }}</span></div>\n      </article>\n\n      <article class=\"vt-card\" :class=\"{ 'vt-card-danger': telemetry && telemetry.distance > geofenceRadius }\">\n        <div class=\"vt-card-head\"><span>DISTANCE FROM HOME</span><span class=\"vt-card-icon\">◎</span></div>\n        <div class=\"vt-metric-value\">{{ distanceText }}<small v-if=\"telemetry\"> {{ distanceUnit }}</small></div>\n        <div class=\"vt-card-foot\"><span>GEOFENCE RADIUS</span><span>{{ geofenceRadius }} M</span></div>\n      </article>\n    </section>\n\n    <section class=\"vt-main-grid\">\n      <article class=\"vt-panel vt-map-panel\">\n        <div class=\"vt-panel-heading\">\n          <div>\n            <p class=\"vt-eyebrow\">LIVE ASSET POSITION</p>\n            <h2>INDIA <span>TRACKING MAP</span></h2>\n          </div>\n          <div class=\"vt-map-actions\">\n            <div class=\"vt-map-legend\">\n              <span><i class=\"vt-legend-vehicle\" :class=\"{ 'is-alert': isPerimeterAlert }\"></i> VEHICLE</span>\n              <span><i class=\"vt-legend-home\"></i> HOME + {{ geofenceRadius }} M</span>\n            </div>\n            <div class=\"vt-map-view-btns\">\n              <button type=\"button\" class=\"vt-map-btn\" @click=\"focusIndia\">INDIA</button>\n              <button type=\"button\" class=\"vt-map-btn\" @click=\"focusVehicle\" :disabled=\"!telemetry\">VEHICLE</button>\n            </div>\n          </div>\n        </div>\n        <div ref=\"mapElement\" class=\"vt-map\" role=\"application\" aria-label=\"Interactive OpenStreetMap centered on India\">\n          <div v-if=\"!telemetry\" class=\"vt-map-wait\">\n            <span class=\"vt-wait-crosshair\">⌖</span>\n            <strong>AWAITING VEHICLE POSITION</strong>\n            <small>Map is centered on India. Vehicle marker appears when valid MQTT coordinates arrive on <code>vehicle123/location</code>.</small>\n          </div>\n          <div v-if=\"mapError\" class=\"vt-map-error\">{{ mapError }}</div>\n          <div class=\"vt-map-tag\"><span class=\"vt-live-dot\" :class=\"{ 'is-alert': isPerimeterAlert }\"></span> INDIA / {{ telemetry ? (isPerimeterAlert ? 'GEOFENCE ALERT' : 'LIVE TRACK') : 'MAP READY' }}</div>\n        </div>\n        <div class=\"vt-map-footer\">\n          <span>HOME CONFIG <b>{{ home.latitude.toFixed(4) }}, {{ home.longitude.toFixed(4) }}</b></span>\n          <span>POSITION AGE <b>{{ ageText }}</b></span>\n          <span class=\"vt-map-attribution\">© OpenStreetMap contributors</span>\n        </div>\n      </article>\n\n      <aside class=\"vt-side-stack\">\n        <article class=\"vt-panel vt-security-panel\">\n          <div class=\"vt-panel-heading\">\n            <div><p class=\"vt-eyebrow\">PERIMETER MONITOR</p><h2>SECURITY <span>STATUS</span></h2></div>\n            <span class=\"vt-shield\" :class=\"alertActive || isPerimeterAlert ? 'is-alert' : 'is-secure'\">{{ alertActive || isPerimeterAlert ? '!' : '✓' }}</span>\n          </div>\n          <div class=\"vt-security-row\">\n            <span class=\"vt-row-icon\">◉</span>\n            <div><small>GEOFENCE</small><strong :class=\"geofenceTone\">{{ geofenceLabel }}</strong></div>\n            <span class=\"vt-row-meta\">{{ geofenceRadius }} M</span>\n          </div>\n          <div class=\"vt-security-row\">\n            <span class=\"vt-row-icon\">▣</span>\n            <div><small>ENGINE LOCK (SIMULATION)</small><strong :class=\"lockedTone\">{{ lockLabel }}</strong></div>\n            <span class=\"vt-row-meta\">{{ telemetry ? 'RELAY DEMO' : 'NO DATA' }}</span>\n          </div>\n          <div class=\"vt-security-row\">\n            <span class=\"vt-row-icon\">⚠</span>\n            <div><small>THEFT ALERT</small><strong :class=\"alertActive ? 'vt-danger' : 'vt-good'\">{{ alertLabel }}</strong></div>\n            <span class=\"vt-row-meta\">{{ alerts.length }} LOGGED</span>\n          </div>\n          <div class=\"vt-command-block\">\n            <div class=\"vt-command-title\"><span>REMOTE CONTROLS (SIMULATION)</span><small>MQTT / vehicle123/control</small></div>\n            <div class=\"vt-command-buttons\">\n              <button class=\"vt-command vt-lock\" type=\"button\" @click=\"sendCommand('LOCK')\"><span>▣</span> LOCK</button>\n              <button class=\"vt-command vt-unlock\" type=\"button\" @click=\"sendCommand('UNLOCK')\"><span>◇</span> UNLOCK</button>\n              <button class=\"vt-command vt-clear\" type=\"button\" @click=\"sendCommand('CLEAR_ALERT')\"><span>×</span> CLEAR ALERT</button>\n            </div>\n            <div v-if=\"lastCommand\" class=\"vt-command-feedback\">\n              LAST CMD: <b>{{ lastCommand.name }}</b> · {{ lastCommand.time }} (sent to broker)\n            </div>\n            <p class=\"vt-sim-note\">\n              Simulation only: controls a low-voltage demo relay in Wokwi, not a real vehicle immobilizer.\n            </p>\n          </div>\n        </article>\n\n        <article class=\"vt-panel vt-alert-panel\">\n          <div class=\"vt-panel-heading\">\n            <div><p class=\"vt-eyebrow\">EVENT MONITOR</p><h2>RECENT <span>ALERTS</span></h2></div>\n            <span class=\"vt-count\">{{ alerts.length.toString().padStart(2, '0') }}</span>\n          </div>\n          <div v-if=\"!alerts.length\" class=\"vt-empty\">NO ALERT MESSAGES RECEIVED</div>\n          <ol v-else class=\"vt-event-list\">\n            <li v-for=\"(alert, index) in alerts\" :key=\"alert.id\" :class=\"{ 'is-cleared': alert.cleared }\">\n              <i class=\"vt-event-mark\">{{ alert.cleared ? '✓' : '!' }}</i>\n              <div><strong>{{ alert.text }}</strong><small>{{ alert.time }} · MQTT ALERT TOPIC</small></div>\n              <span class=\"vt-event-index\">{{ (index + 1).toString().padStart(2, '0') }}</span>\n            </li>\n          </ol>\n        </article>\n      </aside>\n    </section>\n\n    <section class=\"vt-panel vt-trip-panel\">\n      <div class=\"vt-panel-heading\">\n        <div><p class=\"vt-eyebrow\">RECEIVED MQTT POINTS · CACHED IN NODE-RED</p><h2>TRIP <span>HISTORY</span></h2></div>\n        <span class=\"vt-count\">{{ tripHistory.length.toString().padStart(2, '0') }}</span>\n      </div>\n      <div v-if=\"!tripHistory.length\" class=\"vt-empty\">NO LOCATION HISTORY YET · WAITING FOR VEHICLE DATA</div>\n      <div v-else class=\"vt-trip-table-wrap\">\n        <div class=\"vt-trip-table\">\n          <div class=\"vt-trip-head\">\n            <span>POINT</span>\n            <span>RECEIVED</span>\n            <span>LATITUDE</span>\n            <span>LONGITUDE</span>\n            <span>SPEED</span>\n            <span>DISTANCE</span>\n            <span>GEOFENCE</span>\n          </div>\n          <div v-for=\"(point, index) in tripHistory\" :key=\"point.id\" class=\"vt-trip-row\">\n            <span class=\"vt-trip-point\"><i></i>{{ (tripHistory.length - index).toString().padStart(2, '0') }}</span>\n            <span>{{ point.time }}</span>\n            <span>{{ formatCoordinate(point.latitude) }}</span>\n            <span>{{ formatCoordinate(point.longitude) }}</span>\n            <span>{{ formatSpeed(point.speed) }}</span>\n            <span>{{ formatDistance(point.distance) }}</span>\n            <span :class=\"point.distance <= geofenceRadius ? 'vt-badge-in' : 'vt-badge-out'\">\n              {{ point.distance <= geofenceRadius ? 'INSIDE' : 'OUTSIDE' }}\n            </span>\n          </div>\n        </div>\n      </div>\n      <footer class=\"vt-footer\">\n        <span>TELEMETRY SOURCE <b>vehicle123/location</b> · BROKER <b>broker.hivemq.com:1883</b></span>\n        <span>DEMO ONLY: SIMULATED GPS &amp; RELAY — NOT A REAL VEHICLE IMMOBILIZER</span>\n      </footer>\n    </section>\n  </main>\n</template>\n<script>\nexport default {\n  data() {\n    return {\n      home: { latitude: 22.0797, longitude: 82.1391 },\n      geofenceRadius: 200,\n      telemetry: null,\n      lastSeen: null,\n      lastDataSource: 'none', // 'none' | 'cached' | 'live-esp32' | 'live-mqtt'\n      now: Date.now(),\n      alerts: [],\n      tripHistory: [],\n      trail: [],\n      alertActive: false,\n      lastCommand: null,\n      mqtt: { text: 'WAITING FOR BROKER', connected: false, source: '' },\n      map: null,\n      homeCircle: null,\n      vehicleMarker: null,\n      routeLine: null,\n      leafletTimer: null,\n      clockTimer: null,\n      firstVehicleFix: true,\n      mapError: '',\n      nextEventId: 1\n    }\n  },\n  watch: {\n    msg: function (message) {\n      this.consumeMessage(message)\n    }\n  },\n  computed: {\n    currentTime: function () {\n      return new Date(this.now).toLocaleTimeString([], { hour12: false })\n    },\n    gpsLabel: function () {\n      if (!this.lastSeen) return 'WAITING FOR ESP32'\n      const age = this.now - this.lastSeen\n      if (this.lastDataSource === 'cached' && age > 15000) return 'CACHED (OFFLINE)'\n      if (this.lastDataSource === 'cached') return 'CACHED DATA'\n      if (age > 15000) return 'OFFLINE / STALE'\n      return this.lastDataSource === 'live-esp32' ? 'LIVE ESP32 OK' : 'LIVE MQTT OK'\n    },\n    gpsTone: function () {\n      if (!this.lastSeen) return 'is-offline'\n      if (this.lastDataSource === 'cached') return 'is-cached'\n      return this.now - this.lastSeen > 15000 ? 'is-stale' : 'is-good'\n    },\n    isCachedOrOffline: function () {\n      if (!this.lastSeen) return false\n      return this.lastDataSource === 'cached' || (this.now - this.lastSeen > 15000)\n    },\n    liveBannerText: function () {\n      if (this.lastDataSource === 'cached') {\n        return 'SHOWING CACHED POSITION FROM NODE-RED — Waiting for a fresh live packet from ESP32 on vehicle123/location.'\n      }\n      const secs = Math.max(0, Math.floor((this.now - this.lastSeen) / 1000))\n      return 'NO LIVE ESP32 TELEMETRY FOR ' + secs + 's — Check that Wokwi simulation is running and connected to Wokwi-GUEST Wi-Fi.'\n    },\n    mqttLabel: function () {\n      return this.mqtt.text\n    },\n    mqttConnected: function () {\n      return this.mqtt.connected\n    },\n    latitudeText: function () {\n      return this.telemetry ? this.formatCoordinate(this.telemetry.latitude) : '—'\n    },\n    longitudeText: function () {\n      return this.telemetry ? this.formatCoordinate(this.telemetry.longitude) : '—'\n    },\n    speedText: function () {\n      return this.telemetry ? this.telemetry.speed.toFixed(1) : '—'\n    },\n    speedPercent: function () {\n      if (!this.telemetry) return 0\n      return Math.max(0, Math.min(100, (this.telemetry.speed / 160) * 100))\n    },\n    distanceText: function () {\n      if (!this.telemetry) return '—'\n      return this.telemetry.distance >= 1000\n        ? (this.telemetry.distance / 1000).toFixed(2)\n        : this.telemetry.distance.toFixed(1)\n    },\n    distanceUnit: function () {\n      return this.telemetry && this.telemetry.distance >= 1000 ? 'km' : 'm'\n    },\n    isPerimeterAlert: function () {\n      return Boolean(this.telemetry && this.telemetry.distance > this.geofenceRadius)\n    },\n    geofenceLabel: function () {\n      if (!this.telemetry) return 'WAITING FOR POSITION'\n      return this.telemetry.distance <= this.geofenceRadius ? 'INSIDE PERIMETER' : 'OUTSIDE PERIMETER'\n    },\n    geofenceTone: function () {\n      if (!this.telemetry) return 'vt-unknown'\n      return this.telemetry.distance <= this.geofenceRadius ? 'vt-inside' : 'vt-outside'\n    },\n    lockLabel: function () {\n      if (!this.telemetry) return 'STATUS UNKNOWN'\n      return this.telemetry.locked ? 'LOCKED (SIMULATED)' : 'UNLOCKED (SIMULATED)'\n    },\n    lockedTone: function () {\n      if (!this.telemetry) return 'vt-unknown'\n      return this.telemetry.locked ? 'vt-danger' : 'vt-good'\n    },\n    alertLabel: function () {\n      if (this.alertActive) return 'ALERT ACTIVE'\n      if (!this.alerts.length && !(this.telemetry && typeof this.telemetry.alert === 'boolean')) return 'NO ALERT DATA'\n      return 'SYSTEM CLEAR'\n    },\n    ageText: function () {\n      if (!this.lastSeen) return 'WAITING'\n      const seconds = Math.max(0, Math.floor((this.now - this.lastSeen) / 1000))\n      return seconds < 60 ? seconds + 'S' : Math.floor(seconds / 60) + 'M'\n    }\n  },\n  methods: {\n    applyLocation: function (payload, recordTimestamp, fromSnapshot) {\n      const valid = Number.isFinite(payload.latitude) &&\n        Number.isFinite(payload.longitude) &&\n        payload.latitude >= -90 && payload.latitude <= 90 &&\n        payload.longitude >= -180 && payload.longitude <= 180 &&\n        Number.isFinite(payload.speed) && payload.speed >= 0 &&\n        Number.isFinite(payload.distance) && payload.distance >= 0 &&\n        typeof payload.locked === 'boolean'\n      if (!valid) return\n\n      const ts = Number.isFinite(recordTimestamp) ? recordTimestamp : Date.now()\n      this.telemetry = {\n        latitude: payload.latitude,\n        longitude: payload.longitude,\n        speed: payload.speed,\n        distance: payload.distance,\n        locked: payload.locked,\n        alert: typeof payload.alert === 'boolean' ? payload.alert : null,\n        source: payload.source ? String(payload.source) : ''\n      }\n      if (typeof payload.alert === 'boolean') {\n        this.alertActive = payload.alert\n      }\n      this.lastSeen = ts\n      this.now = Date.now()\n      if (fromSnapshot) {\n        this.lastDataSource = 'cached'\n      } else {\n        this.lastDataSource = payload.source === 'esp32' ? 'live-esp32' : 'live-mqtt'\n        if (!this.mqtt.connected) {\n          this.mqtt = { text: 'CONNECTED', connected: true, source: 'LIVE TELEMETRY' }\n        }\n      }\n\n      const pointKey = ts + ':' + payload.latitude.toFixed(6) + ':' + payload.longitude.toFixed(6)\n      const exists = this.tripHistory.some(function (pt) { return pt.key === pointKey })\n      if (!exists) {\n        this.trail.push([payload.latitude, payload.longitude])\n        if (this.trail.length > 120) this.trail.shift()\n        this.tripHistory.unshift({\n          id: this.nextEventId++,\n          key: pointKey,\n          latitude: payload.latitude,\n          longitude: payload.longitude,\n          speed: payload.speed,\n          distance: payload.distance,\n          locked: payload.locked,\n          time: this.formatTime(ts)\n        })\n        if (this.tripHistory.length > 20) this.tripHistory.pop()\n      }\n      this.syncVehicleMap()\n    },\n    consumeMessage: function (message) {\n      const payload = message && message.payload\n      if (!payload || typeof payload !== 'object') return\n\n      if (payload.kind === 'snapshot' && payload.state) {\n        const s = payload.state\n        if (s.mqtt && s.mqtt.text) {\n          this.mqtt = {\n            text: String(s.mqtt.text).toUpperCase(),\n            connected: Boolean(s.mqtt.connected),\n            source: String(s.mqtt.source || '')\n          }\n        }\n        if (Array.isArray(s.tripHistory) && s.tripHistory.length) {\n          const self = this\n          this.tripHistory = []\n          this.trail = []\n          const ordered = s.tripHistory.slice().reverse()\n          ordered.forEach(function (item) {\n            self.trail.push([item.latitude, item.longitude])\n          })\n          if (this.trail.length > 120) this.trail = this.trail.slice(this.trail.length - 120)\n          this.tripHistory = s.tripHistory.slice(0, 20).map(function (item) {\n            return {\n              id: self.nextEventId++,\n              key: item.ts + ':' + item.latitude.toFixed(6) + ':' + item.longitude.toFixed(6),\n              latitude: item.latitude,\n              longitude: item.longitude,\n              speed: Number.isFinite(item.speed) ? item.speed : 0,\n              distance: item.distance,\n              locked: Boolean(item.locked),\n              time: self.formatTime(item.ts)\n            }\n          })\n        }\n        if (Array.isArray(s.alerts)) {\n          const self = this\n          this.alerts = s.alerts.slice(0, 10).map(function (item) {\n            return {\n              id: self.nextEventId++,\n              text: item.text,\n              time: self.formatTime(item.ts),\n              cleared: Boolean(item.cleared)\n            }\n          })\n        }\n        if (typeof s.alertActive === 'boolean') {\n          this.alertActive = s.alertActive\n        }\n        if (s.location) {\n          this.applyLocation(s.location, s.location.ts, true)\n        }\n        return\n      }\n\n      if (payload.kind === 'location') {\n        this.applyLocation(payload, payload.ts, false)\n        return\n      }\n\n      if (payload.kind === 'alert') {\n        if (typeof payload.text !== 'string' || !payload.text.trim()) return\n        const text = payload.text.trim()\n        const cleared = text.toUpperCase().indexOf('ALERT CLEARED') !== -1\n        this.alertActive = !cleared\n        const ts = Number.isFinite(payload.ts) ? payload.ts : Date.now()\n        this.alerts.unshift({\n          id: this.nextEventId++,\n          text: text,\n          time: this.formatTime(ts),\n          cleared: cleared\n        })\n        if (this.alerts.length > 10) this.alerts.pop()\n        this.syncVehicleMap()\n        return\n      }\n\n      if (payload.kind === 'mqtt') {\n        const raw = String(payload.text || 'UNKNOWN')\n        let label = raw.toUpperCase()\n        if (label.indexOf('COMMON.STATUS.CONNECTED') !== -1) label = 'CONNECTED'\n        else if (label.indexOf('COMMON.STATUS.CONNECTING') !== -1) label = 'CONNECTING'\n        else if (label.indexOf('COMMON.STATUS.DISCONNECTED') !== -1) label = 'DISCONNECTED'\n        const normalized = label.toLowerCase()\n        this.mqtt = {\n          text: label,\n          connected: normalized.indexOf('connected') !== -1 && normalized.indexOf('disconnected') === -1,\n          source: String(payload.source || '')\n        }\n      }\n    },\n    formatCoordinate: function (value) {\n      return Number.isFinite(value) ? value.toFixed(6) : '—'\n    },\n    formatSpeed: function (value) {\n      return Number.isFinite(value) ? value.toFixed(1) + ' km/h' : '—'\n    },\n    formatDistance: function (value) {\n      if (!Number.isFinite(value)) return '—'\n      return value >= 1000 ? (value / 1000).toFixed(2) + ' km' : value.toFixed(1) + ' m'\n    },\n    formatTime: function (value) {\n      return new Date(value).toLocaleTimeString([], { hour12: false })\n    },\n    sendCommand: function (command) {\n      if (['LOCK', 'UNLOCK', 'CLEAR_ALERT'].indexOf(command) === -1) return\n      this.lastCommand = { name: command, time: this.formatTime(Date.now()) }\n      this.send({ topic: 'vehicle123/control', payload: command })\n    },\n    focusIndia: function () {\n      if (!this.map) return\n      this.map.fitBounds([[6.4, 68.1], [35.5, 97.4]], { padding: [18, 18] })\n    },\n    focusVehicle: function () {\n      if (!this.map || !this.trail.length) return\n      const latest = this.trail[this.trail.length - 1]\n      this.map.setView(latest, 16, { animate: true })\n    },\n    ensureLeafletAssets: function () {\n      if (!document.getElementById('vt-leaflet-css')) {\n        const link = document.createElement('link')\n        link.id = 'vt-leaflet-css'\n        link.rel = 'stylesheet'\n        link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'\n        document.head.appendChild(link)\n      }\n      if (!window.L && !document.getElementById('vt-leaflet-js')) {\n        const script = document.createElement('script')\n        script.id = 'vt-leaflet-js'\n        script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'\n        script.async = true\n        script.onerror = () => {\n          this.mapError = 'Map library failed to load from unpkg CDN. Check internet connection.'\n        }\n        document.head.appendChild(script)\n      }\n    },\n    waitForLeaflet: function () {\n      this.ensureLeafletAssets()\n      let attempts = 0\n      this.leafletTimer = window.setInterval(() => {\n        attempts += 1\n        if (window.L) {\n          window.clearInterval(this.leafletTimer)\n          this.leafletTimer = null\n          this.mapError = ''\n          this.initializeMap()\n        } else if (attempts >= 120) {\n          window.clearInterval(this.leafletTimer)\n          this.leafletTimer = null\n          this.mapError = 'Map library could not load. Check browser access to unpkg.com.'\n        }\n      }, 100)\n    },\n    initializeMap: function () {\n      if (!this.$refs.mapElement || !window.L || this.map) return\n      const L = window.L\n      this.map = L.map(this.$refs.mapElement, {\n        zoomControl: true,\n        scrollWheelZoom: true,\n        preferCanvas: true\n      })\n      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {\n        maxZoom: 19,\n        className: 'vt-neon-tiles',\n        attribution: '&copy; <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap</a> contributors'\n      }).addTo(this.map)\n      this.map.fitBounds([[6.4, 68.1], [35.5, 97.4]], { padding: [18, 18] })\n      this.homeCircle = L.circle([this.home.latitude, this.home.longitude], {\n        radius: this.geofenceRadius,\n        color: '#b5ff5a',\n        weight: 2,\n        opacity: 0.95,\n        fillColor: '#74ff42',\n        fillOpacity: 0.09,\n        dashArray: '5 5'\n      }).addTo(this.map)\n      L.marker([this.home.latitude, this.home.longitude], {\n        icon: L.divIcon({ className: 'vt-home-icon', html: '<div class=\"vt-home-marker\"></div>', iconSize: [18, 18], iconAnchor: [9, 9] })\n      }).addTo(this.map).bindPopup('<strong>HOME LOCATION</strong><br>' + this.home.latitude.toFixed(6) + ', ' + this.home.longitude.toFixed(6) + '<br>' + this.geofenceRadius + ' m geofence')\n\n      if (this.trail.length) this.syncVehicleMap()\n      this.$nextTick(() => this.map && this.map.invalidateSize())\n    },\n    syncVehicleMap: function () {\n      if (!this.map || !window.L || !this.trail.length) return\n      const L = window.L\n      const latest = this.trail[this.trail.length - 1]\n      const inAlert = Boolean(this.isPerimeterAlert || this.alertActive)\n      const markerClass = inAlert ? 'vt-vehicle-marker is-alert' : 'vt-vehicle-marker'\n      const lineColor = inAlert ? '#ff5b67' : '#9dff42'\n\n      if (this.homeCircle) {\n        this.homeCircle.setStyle({\n          color: this.isPerimeterAlert ? '#ff5b67' : '#b5ff5a',\n          fillColor: this.isPerimeterAlert ? '#ff5b67' : '#74ff42'\n        })\n      }\n\n      if (!this.vehicleMarker) {\n        this.vehicleMarker = L.marker(latest, {\n          icon: L.divIcon({ className: 'vt-vehicle-icon', html: '<div class=\"' + markerClass + '\">V</div>', iconSize: [35, 35], iconAnchor: [17, 17] }),\n          zIndexOffset: 1000\n        }).addTo(this.map)\n      } else {\n        this.vehicleMarker.setLatLng(latest)\n        this.vehicleMarker.setIcon(L.divIcon({ className: 'vt-vehicle-icon', html: '<div class=\"' + markerClass + '\">V</div>', iconSize: [35, 35], iconAnchor: [17, 17] }))\n      }\n\n      const speedInfo = this.telemetry ? '<br>Speed: ' + this.telemetry.speed.toFixed(1) + ' km/h' : ''\n      const distInfo = this.telemetry ? '<br>Dist: ' + this.formatDistance(this.telemetry.distance) : ''\n      const lockInfo = this.telemetry ? '<br>Lock (sim): ' + (this.telemetry.locked ? 'LOCKED' : 'UNLOCKED') : ''\n      this.vehicleMarker.bindPopup('<strong>VEHICLE (SIM)</strong><br>' + latest[0].toFixed(6) + ', ' + latest[1].toFixed(6) + speedInfo + distInfo + lockInfo)\n\n      if (!this.routeLine) {\n        this.routeLine = L.polyline(this.trail, {\n          color: lineColor,\n          weight: 3,\n          opacity: 0.85,\n          dashArray: '7 6',\n          lineCap: 'round'\n        }).addTo(this.map)\n      } else {\n        this.routeLine.setLatLngs(this.trail)\n        this.routeLine.setStyle({ color: lineColor })\n      }\n\n      if (this.firstVehicleFix) {\n        this.map.setView(latest, 16, { animate: false })\n        this.firstVehicleFix = false\n      }\n      this.$nextTick(() => this.map && this.map.invalidateSize())\n    }\n  },\n  mounted() {\n    this.clockTimer = window.setInterval(() => { this.now = Date.now() }, 1000)\n    this.waitForLeaflet()\n    if (this.msg) this.consumeMessage(this.msg)\n    // Request cached snapshot from Node-RED when view mounts\n    this.send({ topic: 'vt/request_snapshot', payload: 'REQUEST_SNAPSHOT' })\n  },\n  unmounted() {\n    if (this.clockTimer) window.clearInterval(this.clockTimer)\n    if (this.leafletTimer) window.clearInterval(this.leafletTimer)\n    if (this.map) {\n      this.map.remove()\n      this.map = null\n    }\n  }\n}\n</script>\n<style>\n@import url(\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.css\");\n\n.vt-dashboard {\n  --vt-bg: #07100d;\n  --vt-panel: #0b1712;\n  --vt-panel-raised: #0e1e16;\n  --vt-line: rgba(136, 255, 94, 0.15);\n  --vt-muted: #73877a;\n  --vt-text: #e7f2e9;\n  --vt-green: #9dff42;\n  --vt-green-bright: #c4ff63;\n  --vt-green-dim: #4ea83e;\n  --vt-red: #ff5b67;\n  --vt-amber: #ffc857;\n  color: var(--vt-text);\n  background:\n    radial-gradient(ellipse at 42% -20%, rgba(71, 160, 66, 0.12), transparent 55%),\n    var(--vt-bg);\n  min-height: 100vh;\n  padding: clamp(14px, 2vw, 30px);\n  font-family: Inter, \"Segoe UI\", Arial, sans-serif;\n  box-sizing: border-box;\n}\n\n.vt-dashboard *,\n.vt-dashboard *::before,\n.vt-dashboard *::after {\n  box-sizing: border-box;\n}\n\n.vt-dashboard .vt-header,\n.vt-dashboard .vt-brand,\n.vt-dashboard .vt-header-status,\n.vt-dashboard .vt-card-head,\n.vt-dashboard .vt-card-foot,\n.vt-dashboard .vt-panel-heading,\n.vt-dashboard .vt-map-actions,\n.vt-dashboard .vt-map-view-btns,\n.vt-dashboard .vt-map-legend,\n.vt-dashboard .vt-map-footer,\n.vt-dashboard .vt-security-row,\n.vt-dashboard .vt-command-title,\n.vt-dashboard .vt-command-buttons,\n.vt-dashboard .vt-footer {\n  display: flex;\n  align-items: center;\n}\n\n.vt-dashboard .vt-header {\n  justify-content: space-between;\n  gap: 18px;\n  padding: 2px 2px 22px;\n  border-bottom: 1px solid var(--vt-line);\n  margin-bottom: 18px;\n}\n\n.vt-dashboard .vt-brand { gap: 14px; }\n.vt-dashboard .vt-brand-mark {\n  position: relative;\n  display: grid;\n  place-items: center;\n  width: 48px;\n  height: 48px;\n  border: 1px solid rgba(157, 255, 66, .55);\n  color: var(--vt-green);\n  font-size: 24px;\n  font-weight: 900;\n  font-style: italic;\n  box-shadow: 0 0 20px rgba(157, 255, 66, .12), inset 0 0 14px rgba(157, 255, 66, .08);\n  clip-path: polygon(0 0, 100% 0, 100% 72%, 72% 100%, 0 100%);\n}\n.vt-dashboard .vt-brand-mark span {\n  position: absolute;\n  width: 7px;\n  height: 7px;\n  right: 7px;\n  bottom: 7px;\n  border-radius: 50%;\n  background: var(--vt-green);\n  box-shadow: 0 0 10px var(--vt-green);\n}\n.vt-dashboard h1,\n.vt-dashboard h2,\n.vt-dashboard p { margin: 0; }\n.vt-dashboard h1 {\n  color: #f0f8f1;\n  font-size: clamp(19px, 2vw, 27px);\n  letter-spacing: .13em;\n  font-weight: 400;\n}\n.vt-dashboard h1 strong { color: var(--vt-green); font-weight: 800; }\n.vt-dashboard .vt-eyebrow {\n  color: #89a092;\n  font-size: 9px;\n  letter-spacing: .2em;\n  line-height: 1.6;\n  margin-bottom: 5px;\n}\n.vt-dashboard .vt-eyebrow span { color: var(--vt-green-dim); }\n.vt-dashboard .vt-header-status { gap: 10px; flex-wrap: wrap; justify-content: flex-end; }\n.vt-dashboard .vt-status-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  min-height: 32px;\n  padding: 0 10px;\n  border: 1px solid var(--vt-line);\n  background: rgba(12, 27, 18, .8);\n  color: var(--vt-muted);\n  font-size: 9px;\n  letter-spacing: .08em;\n}\n.vt-dashboard .vt-status-pill b { color: var(--vt-text); font-size: 9px; font-weight: 700; }\n.vt-dashboard .vt-status-pill.is-online b,\n.vt-dashboard .vt-status-pill.is-good b { color: var(--vt-green); }\n.vt-dashboard .vt-status-pill.is-offline b,\n.vt-dashboard .vt-status-pill.is-stale b { color: var(--vt-amber); }\n.vt-dashboard .vt-status-pill.is-cached b { color: #7cc4ff; }\n.vt-dashboard .vt-status-dot,\n.vt-dashboard .vt-live-dot {\n  display: inline-block;\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: var(--vt-muted);\n}\n.vt-dashboard .is-online .vt-status-dot,\n.vt-dashboard .is-good .vt-status-dot { background: var(--vt-green); box-shadow: 0 0 9px var(--vt-green); }\n.vt-dashboard .is-offline .vt-status-dot,\n.vt-dashboard .is-stale .vt-status-dot { background: var(--vt-amber); }\n.vt-dashboard .is-cached .vt-status-dot { background: #7cc4ff; }\n.vt-dashboard .vt-live-banner {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  margin: -6px 0 14px;\n  padding: 9px 13px;\n  border: 1px solid rgba(255, 200, 87, 0.35);\n  background: rgba(54, 42, 12, 0.35);\n  color: #ffd879;\n  font: 10px \"Consolas\", \"SFMono-Regular\", monospace;\n  letter-spacing: 0.06em;\n}\n.vt-dashboard .vt-banner-dot {\n  width: 7px;\n  height: 7px;\n  flex: 0 0 7px;\n  border-radius: 50%;\n  background: var(--vt-amber);\n  box-shadow: 0 0 8px var(--vt-amber);\n}\n.vt-dashboard .vt-clock {\n  color: #9eafa3;\n  font: 11px/1.2 \"Consolas\", \"SFMono-Regular\", monospace;\n  letter-spacing: .08em;\n  min-width: 70px;\n  text-align: right;\n}\n\n.vt-dashboard .vt-metrics {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 12px;\n  margin-bottom: 14px;\n}\n.vt-dashboard .vt-card,\n.vt-dashboard .vt-panel {\n  position: relative;\n  border: 1px solid var(--vt-line);\n  background: linear-gradient(145deg, rgba(14, 30, 22, .97), rgba(8, 18, 13, .98));\n  box-shadow: 0 8px 26px rgba(0, 0, 0, .16);\n}\n.vt-dashboard .vt-card { min-width: 0; padding: 15px 16px 12px; }\n.vt-dashboard .vt-card::before,\n.vt-dashboard .vt-panel::before {\n  content: \"\";\n  position: absolute;\n  top: -1px;\n  left: 16px;\n  width: 34px;\n  height: 2px;\n  background: var(--vt-green);\n  box-shadow: 0 0 10px rgba(157, 255, 66, .55);\n}\n.vt-dashboard .vt-card-danger {\n  border-color: rgba(255, 91, 103, 0.5);\n}\n.vt-dashboard .vt-card-danger::before {\n  background: var(--vt-red);\n  box-shadow: 0 0 10px rgba(255, 91, 103, .65);\n}\n.vt-dashboard .vt-card-head,\n.vt-dashboard .vt-card-foot { justify-content: space-between; gap: 8px; }\n.vt-dashboard .vt-card-head {\n  color: #a2b5a7;\n  font-size: 9px;\n  letter-spacing: .14em;\n}\n.vt-dashboard .vt-card-icon { color: var(--vt-green); font-size: 16px; }\n.vt-dashboard .vt-metric-value,\n.vt-dashboard .vt-speed-value {\n  overflow: hidden;\n  margin: 17px 0 14px;\n  color: #f1f8f1;\n  font: 500 clamp(20px, 2.5vw, 31px)/1.15 \"Consolas\", \"SFMono-Regular\", monospace;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n.vt-dashboard .vt-speed-value { color: var(--vt-green-bright); font-weight: 700; }\n.vt-dashboard .vt-metric-value small,\n.vt-dashboard .vt-speed-value small { color: #84998a; font: 10px/1 Inter, \"Segoe UI\", sans-serif; }\n.vt-dashboard .vt-speed-track {\n  height: 3px;\n  overflow: hidden;\n  background: rgba(136, 255, 94, .12);\n  margin: 0 0 11px;\n}\n.vt-dashboard .vt-speed-track span {\n  display: block;\n  height: 100%;\n  background: linear-gradient(90deg, #51d93d, #c4ff63);\n  box-shadow: 0 0 10px rgba(157, 255, 66, .7);\n  transition: width .4s ease;\n}\n.vt-dashboard .vt-card-foot {\n  color: #697d70;\n  font-size: 8px;\n  letter-spacing: .09em;\n}\n.vt-dashboard .vt-card-foot span:last-child { color: #9ab09f; }\n\n.vt-dashboard .vt-main-grid {\n  display: grid;\n  grid-template-columns: minmax(0, 1.8fr) minmax(300px, .9fr);\n  gap: 14px;\n  margin-bottom: 14px;\n}\n.vt-dashboard .vt-panel { padding: 16px; min-width: 0; }\n.vt-dashboard .vt-panel-heading {\n  min-height: 38px;\n  justify-content: space-between;\n  gap: 12px;\n  margin-bottom: 14px;\n  flex-wrap: wrap;\n}\n.vt-dashboard .vt-panel-heading h2 {\n  color: #eaf5ec;\n  font-size: 14px;\n  letter-spacing: .12em;\n}\n.vt-dashboard .vt-panel-heading h2 span { color: var(--vt-green); }\n.vt-dashboard .vt-map-actions { gap: 12px; flex-wrap: wrap; }\n.vt-dashboard .vt-map-legend { gap: 12px; color: #8ca092; font-size: 8px; letter-spacing: .08em; }\n.vt-dashboard .vt-map-legend span { display: flex; align-items: center; gap: 6px; }\n.vt-dashboard .vt-legend-vehicle,\n.vt-dashboard .vt-legend-home { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }\n.vt-dashboard .vt-legend-vehicle { background: var(--vt-green); box-shadow: 0 0 8px var(--vt-green); }\n.vt-dashboard .vt-legend-vehicle.is-alert { background: var(--vt-red); box-shadow: 0 0 8px var(--vt-red); }\n.vt-dashboard .vt-legend-home { border: 1px solid var(--vt-green); background: rgba(157, 255, 66, .15); }\n.vt-dashboard .vt-map-view-btns { gap: 6px; }\n.vt-dashboard .vt-map-btn {\n  padding: 5px 9px;\n  border: 1px solid var(--vt-line);\n  background: rgba(15, 34, 23, .85);\n  color: var(--vt-green);\n  font: 700 8px \"Consolas\", monospace;\n  letter-spacing: .1em;\n  cursor: pointer;\n}\n.vt-dashboard .vt-map-btn:hover:not(:disabled) {\n  border-color: var(--vt-green);\n  background: rgba(54, 107, 42, .45);\n}\n.vt-dashboard .vt-map-btn:disabled { opacity: .4; cursor: not-allowed; }\n.vt-dashboard .vt-map {\n  position: relative;\n  z-index: 0;\n  width: 100%;\n  height: clamp(390px, 58vh, 690px);\n  min-height: 350px;\n  overflow: hidden;\n  border: 1px solid rgba(157, 255, 66, .22);\n  background: #07130d;\n  isolation: isolate;\n}\n.vt-dashboard .vt-map::after {\n  content: \"\";\n  position: absolute;\n  z-index: 400;\n  inset: 0;\n  pointer-events: none;\n  background: radial-gradient(ellipse at 50% 50%, transparent 42%, rgba(3, 10, 7, .18) 100%);\n  box-shadow: inset 0 0 34px rgba(87, 255, 65, .12);\n}\n.vt-dashboard .vt-map .leaflet-tile-pane {\n  filter: grayscale(1) sepia(1) hue-rotate(69deg) saturate(3.2) brightness(.72) contrast(1.18);\n}\n.vt-dashboard .vt-map .leaflet-container {\n  height: 100%;\n  width: 100%;\n  background: #08120d;\n  color: #b8d7c1;\n  font: 11px Inter, \"Segoe UI\", sans-serif;\n}\n.vt-dashboard .vt-map .leaflet-control-zoom a {\n  border-color: rgba(157, 255, 66, .3);\n  background: #0b1c12;\n  color: var(--vt-green);\n}\n.vt-dashboard .vt-map .leaflet-control-zoom a:hover { background: #183321; }\n.vt-dashboard .vt-map .leaflet-control-attribution {\n  background: rgba(5, 14, 9, .8);\n  color: #93aa99;\n  font-size: 9px;\n}\n.vt-dashboard .vt-map .leaflet-control-attribution a { color: #b8e889; }\n.vt-dashboard .vt-map .leaflet-popup-content-wrapper,\n.vt-dashboard .vt-map .leaflet-popup-tip { background: #0b1a11; color: #e7f2e9; }\n.vt-dashboard .vt-map .leaflet-popup-content { margin: 10px 13px; font: 11px/1.6 \"Consolas\", monospace; }\n.vt-dashboard .vt-map .leaflet-popup-content strong { color: var(--vt-green); }\n.vt-dashboard .vt-map .leaflet-div-icon { background: transparent; border: 0; }\n.vt-dashboard .vt-map-wait {\n  position: absolute;\n  z-index: 450;\n  top: 50%;\n  left: 50%;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 8px;\n  width: min(340px, 78%);\n  transform: translate(-50%, -50%);\n  padding: 17px;\n  text-align: center;\n  border: 1px solid rgba(157, 255, 66, .22);\n  background: rgba(5, 16, 10, .89);\n  box-shadow: 0 0 30px rgba(77, 255, 55, .08);\n  pointer-events: none;\n}\n.vt-dashboard .vt-map-wait strong { color: var(--vt-green); font-size: 9px; letter-spacing: .13em; }\n.vt-dashboard .vt-map-wait small { color: #a0b4a5; font-size: 10px; line-height: 1.5; }\n.vt-dashboard .vt-map-wait code { color: var(--vt-green-bright); font-family: \"Consolas\", monospace; }\n.vt-dashboard .vt-wait-crosshair { color: var(--vt-green); font-size: 25px; text-shadow: 0 0 12px var(--vt-green); }\n.vt-dashboard .vt-map-error {\n  position: absolute;\n  z-index: 600;\n  left: 50%;\n  bottom: 18px;\n  transform: translateX(-50%);\n  padding: 8px 12px;\n  color: #ffd879;\n  background: #241d0b;\n  font-size: 11px;\n  border: 1px solid rgba(255, 200, 87, .4);\n}\n.vt-dashboard .vt-map-tag {\n  position: absolute;\n  z-index: 450;\n  top: 12px;\n  left: 12px;\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  padding: 7px 9px;\n  border: 1px solid rgba(157, 255, 66, .26);\n  color: #cde3d0;\n  background: rgba(5, 16, 10, .85);\n  font: 9px \"Consolas\", monospace;\n  letter-spacing: .12em;\n  pointer-events: none;\n}\n.vt-dashboard .vt-live-dot { background: var(--vt-green); box-shadow: 0 0 8px var(--vt-green); }\n.vt-dashboard .vt-live-dot.is-alert { background: var(--vt-red); box-shadow: 0 0 8px var(--vt-red); }\n.vt-dashboard .vt-map-footer {\n  flex-wrap: wrap;\n  justify-content: space-between;\n  gap: 8px 16px;\n  padding-top: 11px;\n  color: #73877a;\n  font-size: 8px;\n  letter-spacing: .08em;\n}\n.vt-dashboard .vt-map-footer b { color: #b5c8b9; font-weight: 500; }\n.vt-dashboard .vt-map-attribution { color: #65796c; }\n.vt-dashboard .vt-home-marker {\n  width: 13px;\n  height: 13px;\n  border: 2px solid #d5ff9b;\n  border-radius: 50%;\n  background: #58c938;\n  box-shadow: 0 0 0 5px rgba(157, 255, 66, .17), 0 0 15px #8cff59;\n}\n.vt-dashboard .vt-vehicle-marker {\n  display: grid;\n  place-items: center;\n  width: 35px;\n  height: 35px;\n  border: 1px solid #dcffb8;\n  border-radius: 50%;\n  color: #07100d;\n  background: var(--vt-green);\n  font: 900 14px \"Consolas\", monospace;\n  box-shadow: 0 0 0 7px rgba(157, 255, 66, .18), 0 0 24px rgba(157, 255, 66, .95);\n  animation: vt-pulse 1.8s ease-out infinite;\n}\n.vt-dashboard .vt-vehicle-marker.is-alert {\n  border-color: #ffd0d3;\n  color: #fff;\n  background: var(--vt-red);\n  box-shadow: 0 0 0 7px rgba(255, 91, 103, .22), 0 0 24px rgba(255, 91, 103, .95);\n  animation: vt-pulse-red 1.2s ease-out infinite;\n}\n@keyframes vt-pulse {\n  0%, 100% { box-shadow: 0 0 0 6px rgba(157, 255, 66, .13), 0 0 18px rgba(157, 255, 66, .8); }\n  50% { box-shadow: 0 0 0 11px rgba(157, 255, 66, .04), 0 0 27px rgba(157, 255, 66, 1); }\n}\n@keyframes vt-pulse-red {\n  0%, 100% { box-shadow: 0 0 0 6px rgba(255, 91, 103, .2), 0 0 18px rgba(255, 91, 103, .8); }\n  50% { box-shadow: 0 0 0 12px rgba(255, 91, 103, .06), 0 0 28px rgba(255, 91, 103, 1); }\n}\n\n.vt-dashboard .vt-side-stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }\n.vt-dashboard .vt-shield {\n  display: grid;\n  place-items: center;\n  width: 30px;\n  height: 30px;\n  border: 1px solid var(--vt-line);\n  color: var(--vt-green);\n  font-size: 15px;\n}\n.vt-dashboard .vt-shield.is-alert { color: var(--vt-red); border-color: rgba(255, 91, 103, .4); }\n.vt-dashboard .vt-security-row {\n  min-height: 54px;\n  gap: 10px;\n  border-top: 1px solid rgba(136, 255, 94, .09);\n}\n.vt-dashboard .vt-row-icon { width: 20px; color: var(--vt-green); font-size: 15px; text-align: center; }\n.vt-dashboard .vt-security-row > div { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }\n.vt-dashboard .vt-security-row small { color: #718678; font-size: 8px; letter-spacing: .13em; }\n.vt-dashboard .vt-security-row strong { overflow: hidden; color: #dceade; font: 600 11px \"Consolas\", monospace; text-overflow: ellipsis; white-space: nowrap; }\n.vt-dashboard .vt-security-row .vt-good,\n.vt-dashboard .vt-security-row .vt-inside { color: var(--vt-green); }\n.vt-dashboard .vt-security-row .vt-danger,\n.vt-dashboard .vt-security-row .vt-outside { color: var(--vt-red); }\n.vt-dashboard .vt-security-row .vt-unknown { color: #9ba99e; }\n.vt-dashboard .vt-row-meta { color: #627568; font: 8px \"Consolas\", monospace; white-space: nowrap; }\n.vt-dashboard .vt-command-block {\n  padding: 12px;\n  border: 1px solid rgba(136, 255, 94, .12);\n  background: rgba(4, 13, 8, .58);\n}\n.vt-dashboard .vt-command-title { justify-content: space-between; gap: 8px; margin-bottom: 10px; color: #a8bbaa; font-size: 8px; letter-spacing: .1em; }\n.vt-dashboard .vt-command-title small { color: #63776a; font: 8px \"Consolas\", monospace; }\n.vt-dashboard .vt-command-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }\n.vt-dashboard .vt-command {\n  min-height: 37px;\n  border: 1px solid rgba(157, 255, 66, .35);\n  border-radius: 0;\n  color: var(--vt-green);\n  background: rgba(33, 75, 35, .3);\n  cursor: pointer;\n  font: 700 9px \"Consolas\", monospace;\n  letter-spacing: .11em;\n  transition: background .16s ease, box-shadow .16s ease, border-color .16s ease;\n}\n.vt-dashboard .vt-command span { margin-right: 5px; font-size: 13px; }\n.vt-dashboard .vt-command:hover,\n.vt-dashboard .vt-command:focus-visible {\n  outline: none;\n  border-color: var(--vt-green);\n  background: rgba(69, 131, 46, .42);\n  box-shadow: 0 0 14px rgba(157, 255, 66, .16);\n}\n.vt-dashboard .vt-command.vt-lock { color: #ff8389; border-color: rgba(255, 91, 103, .42); background: rgba(95, 29, 34, .2); }\n.vt-dashboard .vt-command.vt-lock:hover,\n.vt-dashboard .vt-command.vt-lock:focus-visible { border-color: var(--vt-red); background: rgba(117, 35, 40, .38); box-shadow: 0 0 14px rgba(255, 91, 103, .12); }\n.vt-dashboard .vt-command.vt-clear { grid-column: 1 / -1; color: #aab8ad; border-color: rgba(170, 184, 173, .25); background: rgba(63, 74, 65, .12); }\n.vt-dashboard .vt-command.vt-clear:hover,\n.vt-dashboard .vt-command.vt-clear:focus-visible { border-color: #b5c4b8; color: #edf4ef; }\n.vt-dashboard .vt-command-feedback {\n  margin-top: 9px;\n  padding: 6px 8px;\n  border: 1px solid rgba(157, 255, 66, .18);\n  color: #a4b9a9;\n  font: 9px \"Consolas\", monospace;\n}\n.vt-dashboard .vt-command-feedback b { color: var(--vt-green); }\n.vt-dashboard .vt-sim-note {\n  margin-top: 8px;\n  color: #9ba99e;\n  font-size: 9px;\n  line-height: 1.45;\n}\n\n.vt-dashboard .vt-alert-panel { flex: 1; }\n.vt-dashboard .vt-count {\n  display: grid;\n  place-items: center;\n  min-width: 28px;\n  height: 25px;\n  border: 1px solid var(--vt-line);\n  color: var(--vt-green);\n  font: 10px \"Consolas\", monospace;\n}\n.vt-dashboard .vt-empty {\n  padding: 18px 10px;\n  border: 1px dashed rgba(136, 255, 94, .14);\n  color: #75897b;\n  font: 9px \"Consolas\", monospace;\n  letter-spacing: .08em;\n  text-align: center;\n}\n.vt-dashboard .vt-event-list { display: flex; flex-direction: column; gap: 0; list-style: none; padding: 0; margin: 0; max-height: 290px; overflow-y: auto; }\n.vt-dashboard .vt-event-list li {\n  display: flex;\n  align-items: flex-start;\n  gap: 9px;\n  padding: 10px 0;\n  border-top: 1px solid rgba(136, 255, 94, .08);\n}\n.vt-dashboard .vt-event-mark {\n  display: grid;\n  flex: 0 0 20px;\n  place-items: center;\n  width: 20px;\n  height: 20px;\n  border: 1px solid rgba(255, 91, 103, .4);\n  color: var(--vt-red);\n  font: normal 11px \"Consolas\", monospace;\n}\n.vt-dashboard .vt-event-list li.is-cleared .vt-event-mark { color: var(--vt-green); border-color: var(--vt-line); }\n.vt-dashboard .vt-event-list li > div { flex: 1; min-width: 0; }\n.vt-dashboard .vt-event-list strong { display: block; color: #e4eee6; font-size: 10px; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }\n.vt-dashboard .vt-event-list small { display: block; margin-top: 5px; color: #6f8376; font: 8px \"Consolas\", monospace; letter-spacing: .04em; }\n.vt-dashboard .vt-event-index { color: #506355; font: 8px \"Consolas\", monospace; }\n\n.vt-dashboard .vt-trip-panel { margin-bottom: 0; }\n.vt-dashboard .vt-trip-table-wrap { width: 100%; overflow-x: auto; max-height: 360px; overflow-y: auto; }\n.vt-dashboard .vt-trip-table { width: 100%; min-width: 560px; }\n.vt-dashboard .vt-trip-head,\n.vt-dashboard .vt-trip-row {\n  display: grid;\n  grid-template-columns: .55fr .9fr 1.1fr 1.1fr .75fr .85fr .8fr;\n  gap: 10px;\n  align-items: center;\n}\n.vt-dashboard .vt-trip-head {\n  position: sticky;\n  top: 0;\n  background: var(--vt-panel);\n  padding: 10px 8px;\n  border-bottom: 1px solid rgba(136, 255, 94, .2);\n  color: #73877a;\n  font-size: 8px;\n  letter-spacing: .11em;\n}\n.vt-dashboard .vt-trip-row {\n  min-height: 36px;\n  padding: 8px;\n  border-bottom: 1px solid rgba(136, 255, 94, .07);\n  color: #bdcfc1;\n  font: 10px \"Consolas\", monospace;\n}\n.vt-dashboard .vt-trip-row:last-child { border-bottom: 0; }\n.vt-dashboard .vt-trip-point { display: flex; align-items: center; gap: 8px; color: var(--vt-green); }\n.vt-dashboard .vt-trip-point i { width: 5px; height: 5px; border-radius: 50%; background: var(--vt-green); box-shadow: 0 0 6px var(--vt-green); }\n.vt-dashboard .vt-badge-in { color: var(--vt-green); font-weight: 700; }\n.vt-dashboard .vt-badge-out { color: var(--vt-red); font-weight: 700; }\n.vt-dashboard .vt-footer {\n  flex-wrap: wrap;\n  justify-content: space-between;\n  gap: 8px;\n  margin-top: 10px;\n  padding-top: 10px;\n  border-top: 1px solid rgba(136, 255, 94, .08);\n  color: #65796b;\n  font-size: 8px;\n  letter-spacing: .08em;\n}\n.vt-dashboard .vt-footer b { color: #9daf9f; font-weight: 500; }\n\n@media (max-width: 1050px) {\n  .vt-dashboard .vt-main-grid { grid-template-columns: minmax(0, 1.35fr) minmax(270px, .9fr); }\n  .vt-dashboard .vt-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n}\n@media (max-width: 760px) {\n  .vt-dashboard { padding: 12px; }\n  .vt-dashboard .vt-header { align-items: flex-start; flex-direction: column; }\n  .vt-dashboard .vt-header-status { width: 100%; justify-content: flex-start; }\n  .vt-dashboard .vt-clock { margin-left: auto; }\n  .vt-dashboard .vt-main-grid { grid-template-columns: 1fr; }\n  .vt-dashboard .vt-map { height: 52vh; min-height: 330px; }\n  .vt-dashboard .vt-side-stack { display: grid; grid-template-columns: 1fr; }\n}\n@media (max-width: 520px) {\n  .vt-dashboard .vt-brand-mark { width: 40px; height: 40px; }\n  .vt-dashboard .vt-eyebrow { font-size: 8px; }\n  .vt-dashboard .vt-status-pill { min-height: 29px; padding: 0 7px; font-size: 8px; }\n  .vt-dashboard .vt-status-pill b { font-size: 8px; }\n  .vt-dashboard .vt-metrics { gap: 8px; }\n  .vt-dashboard .vt-card { padding: 12px 10px 10px; }\n  .vt-dashboard .vt-card-head { font-size: 8px; }\n  .vt-dashboard .vt-card-foot { align-items: flex-start; flex-direction: column; gap: 4px; }\n  .vt-dashboard .vt-metric-value,\n  .vt-dashboard .vt-speed-value { margin: 14px 0 12px; font-size: clamp(18px, 6vw, 25px); }\n  .vt-dashboard .vt-panel { padding: 13px 11px; }\n  .vt-dashboard .vt-panel-heading h2 { font-size: 12px; }\n  .vt-dashboard .vt-map-panel .vt-panel-heading { align-items: flex-start; flex-direction: column; }\n  .vt-dashboard .vt-map { height: 54vh; min-height: 300px; }\n  .vt-dashboard .vt-map-legend { font-size: 7px; }\n  .vt-dashboard .vt-map-footer { align-items: flex-start; flex-direction: column; }\n  .vt-dashboard .vt-command-title { align-items: flex-start; flex-direction: column; }\n}\n@media (prefers-reduced-motion: reduce) {\n  .vt-dashboard *,\n  .vt-dashboard *::before,\n  .vt-dashboard *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }\n}\n</style>",
+    "storeOutMessages": false,
+    "passthru": false,
+    "resendOnRefresh": false,
+    "templateScope": "local",
+    "className": "",
+    "x": 880,
+    "y": 120,
+    "wires": [
+      [
+        "d5b6c48f2100000b"
+      ]
+    ]
+  },
+  {
+    "id": "d5b6c48f2100000b",
+    "type": "function",
+    "z": "d5b6c48f21000001",
+    "name": "Route control commands & snapshot",
+    "func": "if (msg.payload === 'REQUEST_SNAPSHOT' || msg.topic === 'vt/request_snapshot') {\n    const state = flow.get('vtState') || { alerts: [], tripHistory: [], alertActive: false, mqtt: null, location: null };\n    const reply = { payload: { kind: 'snapshot', state: state } };\n    if (msg._client) reply._client = msg._client;\n    return [null, reply];\n}\nconst allowed = ['LOCK', 'UNLOCK', 'CLEAR_ALERT'];\nif (typeof msg.payload !== 'string' || allowed.indexOf(msg.payload) === -1) {\n    node.warn('Blocked unsupported vehicle control payload');\n    return null;\n}\nreturn [{ topic: 'vehicle123/control', payload: msg.payload, retain: false }, null];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1120,
+    "y": 120,
+    "wires": [
+      [
+        "d5b6c48f2100000c"
+      ],
+      [
+        "d5b6c48f2100000a"
+      ]
+    ]
+  },
+  {
+    "id": "d5b6c48f2100000c",
+    "type": "mqtt out",
+    "z": "d5b6c48f21000001",
+    "name": "Publish vehicle control",
+    "topic": "vehicle123/control",
+    "qos": "0",
+    "retain": "false",
+    "respTopic": "",
+    "contentType": "",
+    "userProps": "",
+    "correl": "",
+    "expiry": "",
+    "broker": "d5b6c48f21000002",
+    "x": 1350,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "id": "d5b6c48f2100000d",
+    "type": "mqtt in",
+    "z": "d5b6c48f21000001",
+    "name": "Vehicle alerts",
+    "topic": "vehicle123/alert",
+    "qos": "1",
+    "datatype": "utf8",
+    "broker": "d5b6c48f21000002",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 220,
+    "wires": [
+      [
+        "d5b6c48f2100000e"
+      ]
+    ]
+  },
+  {
+    "id": "d5b6c48f2100000e",
+    "type": "function",
+    "z": "d5b6c48f21000001",
+    "name": "Format text alert",
+    "func": "const raw = typeof msg.payload === 'string' ? msg.payload : String(msg.payload);\nconst text = raw.trim();\nif (!text) return null;\nconst ts = Date.now();\nconst cleared = text.toUpperCase().indexOf('ALERT CLEARED') !== -1;\nconst state = flow.get('vtState') || { alerts: [], tripHistory: [], alertActive: false, mqtt: null, location: null };\nstate.alertActive = !cleared;\nif (!Array.isArray(state.alerts)) state.alerts = [];\nstate.alerts.unshift({ text: text, ts: ts, cleared: cleared });\nif (state.alerts.length > 10) state.alerts.length = 10;\nflow.set('vtState', state);\nreturn [{ payload: { kind: 'alert', text: text, ts: ts } }, { payload: text }];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 390,
+    "y": 220,
+    "wires": [
+      [
+        "d5b6c48f2100000a"
+      ],
+      [
+        "d5b6c48f2100000f"
+      ]
+    ]
+  },
+  {
+    "id": "d5b6c48f2100000f",
+    "type": "ui-notification",
+    "z": "d5b6c48f21000001",
+    "ui": "d5b6c48f21000003",
+    "name": "Incoming vehicle alert",
+    "position": "top right",
+    "colorDefault": false,
+    "color": "#ff5b67",
+    "displayTime": "8",
+    "showCountdown": true,
+    "outputs": 1,
+    "allowDismiss": true,
+    "dismissText": "Dismiss",
+    "allowConfirm": false,
+    "confirmText": "Confirm",
+    "showInput": false,
+    "inputType": "text",
+    "inputLabel": "",
+    "raw": false,
+    "className": "",
+    "x": 640,
+    "y": 220,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "d5b6c48f21000010",
+    "type": "status",
+    "z": "d5b6c48f21000001",
+    "name": "MQTT subscription status",
+    "scope": [
+      "d5b6c48f21000007",
+      "d5b6c48f2100000d"
+    ],
+    "uncaught": false,
+    "x": 160,
+    "y": 320,
+    "wires": [
+      [
+        "d5b6c48f21000011"
+      ]
+    ]
+  },
+  {
+    "id": "d5b6c48f21000011",
+    "type": "function",
+    "z": "d5b6c48f21000001",
+    "name": "Format MQTT status",
+    "func": "const status = msg.status || {};\nlet text = String(status.text || status.fill || 'UNKNOWN');\nconst lower = text.toLowerCase();\nif (lower.indexOf('common.status.connected') !== -1) text = 'CONNECTED';\nelse if (lower.indexOf('common.status.connecting') !== -1) text = 'CONNECTING';\nelse if (lower.indexOf('common.status.disconnected') !== -1) text = 'DISCONNECTED';\nelse text = text.toUpperCase();\nconst connected = text.indexOf('CONNECTED') !== -1 && text.indexOf('DISCONNECTED') === -1;\nconst mqttObj = {\n    kind: 'mqtt',\n    text: text,\n    connected: connected,\n    source: msg.source && msg.source.name ? msg.source.name : 'MQTT SUBSCRIPTION'\n};\nconst state = flow.get('vtState') || { alerts: [], tripHistory: [], alertActive: false, mqtt: null, location: null };\nstate.mqtt = mqttObj;\nflow.set('vtState', state);\nmsg.payload = mqttObj;\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 410,
+    "y": 320,
+    "wires": [
+      [
+        "d5b6c48f2100000a"
+      ]
+    ]
+  },
+  {
+    "id": "d5b6c48f21000012",
+    "type": "catch",
+    "z": "d5b6c48f21000001",
+    "name": "Catch invalid location JSON",
+    "scope": [
+      "d5b6c48f21000008"
+    ],
+    "uncaught": false,
+    "x": 170,
+    "y": 400,
+    "wires": [
+      [
+        "d5b6c48f21000013"
+      ]
+    ]
+  },
+  {
+    "id": "d5b6c48f21000013",
+    "type": "debug",
+    "z": "d5b6c48f21000001",
+    "name": "Location JSON parse error",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 440,
+    "y": 400,
+    "wires": []
+  }
+]

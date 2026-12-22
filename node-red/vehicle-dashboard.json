@@ -1,0 +1,737 @@
+[
+  {
+    "id": "2e9b87929e44c001",
+    "type": "tab",
+    "label": "Vehicle Tracking Dashboard",
+    "disabled": false,
+    "info": "FlowFuse Dashboard 2.0 for the existing ESP32 vehicle tracking firmware."
+  },
+  {
+    "id": "2e9b87929e44c002",
+    "type": "mqtt-broker",
+    "name": "HiveMQ Vehicle Broker",
+    "broker": "broker.hivemq.com",
+    "port": "1883",
+    "clientid": "",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "birthQos": "0",
+    "birthPayload": "",
+    "birthMsg": {},
+    "closeTopic": "",
+    "closeQos": "0",
+    "closePayload": "",
+    "closeMsg": {},
+    "willTopic": "",
+    "willQos": "0",
+    "willPayload": "",
+    "willMsg": {},
+    "userProps": "",
+    "sessionExpiry": ""
+  },
+  {
+    "id": "2e9b87929e44c003",
+    "type": "ui-base",
+    "name": "Vehicle Dashboard",
+    "path": "/dashboard",
+    "appIcon": "",
+    "includeClientData": true,
+    "acceptsClientConfig": [
+      "ui-notification",
+      "ui-control"
+    ],
+    "showPathInSidebar": false,
+    "headerContent": "page",
+    "navigationStyle": "default",
+    "title": "Vehicle Tracking",
+    "showReconnectNotification": true,
+    "notificationDisplayTime": 1,
+    "showDisconnectNotification": true,
+    "allowInstall": false
+  },
+  {
+    "id": "2e9b87929e44c004",
+    "type": "ui-theme",
+    "name": "Vehicle Dashboard Theme",
+    "colors": {
+      "surface": "#ffffff",
+      "primary": "#1565c0",
+      "bgPage": "#f4f6f8",
+      "groupBg": "#ffffff",
+      "groupOutline": "#d7dce2"
+    },
+    "sizes": {
+      "density": "default",
+      "pagePadding": "16px",
+      "groupGap": "16px",
+      "groupBorderRadius": "6px",
+      "widgetGap": "12px"
+    }
+  },
+  {
+    "id": "2e9b87929e44c005",
+    "type": "ui-page",
+    "name": "Vehicle Status",
+    "ui": "2e9b87929e44c003",
+    "path": "/vehicle",
+    "icon": "directions_car",
+    "layout": "grid",
+    "theme": "2e9b87929e44c004",
+    "breakpoints": [
+      {
+        "name": "Default",
+        "px": 0,
+        "cols": 3
+      },
+      {
+        "name": "Tablet",
+        "px": 576,
+        "cols": 6
+      },
+      {
+        "name": "Small Desktop",
+        "px": 768,
+        "cols": 9
+      },
+      {
+        "name": "Desktop",
+        "px": 1024,
+        "cols": 12
+      }
+    ],
+    "order": 1,
+    "className": ""
+  },
+  {
+    "id": "2e9b87929e44c006",
+    "type": "ui-group",
+    "name": "Live Telemetry",
+    "page": "2e9b87929e44c005",
+    "width": "6",
+    "height": "1",
+    "order": 1,
+    "showTitle": true,
+    "className": ""
+  },
+  {
+    "id": "2e9b87929e44c007",
+    "type": "ui-group",
+    "name": "Vehicle Security",
+    "page": "2e9b87929e44c005",
+    "width": "6",
+    "height": "1",
+    "order": 2,
+    "showTitle": true,
+    "className": ""
+  },
+  {
+    "id": "2e9b87929e44c008",
+    "type": "ui-group",
+    "name": "Location History",
+    "page": "2e9b87929e44c005",
+    "width": "12",
+    "height": "1",
+    "order": 3,
+    "showTitle": true,
+    "className": ""
+  },
+  {
+    "id": "2e9b87929e44c009",
+    "type": "ui-group",
+    "name": "Remote Controls",
+    "page": "2e9b87929e44c005",
+    "width": "6",
+    "height": "1",
+    "order": 4,
+    "showTitle": true,
+    "className": ""
+  },
+  {
+    "id": "2e9b87929e44c00a",
+    "type": "ui-group",
+    "name": "Theft Alerts and MQTT",
+    "page": "2e9b87929e44c005",
+    "width": "6",
+    "height": "1",
+    "order": 5,
+    "showTitle": true,
+    "className": ""
+  },
+  {
+    "id": "2e9b87929e44c00b",
+    "type": "mqtt in",
+    "z": "2e9b87929e44c001",
+    "name": "Vehicle location",
+    "topic": "vehicle123/location",
+    "qos": "1",
+    "datatype": "utf8",
+    "broker": "2e9b87929e44c002",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 180,
+    "y": 120,
+    "wires": [
+      [
+        "2e9b87929e44c00c"
+      ]
+    ]
+  },
+  {
+    "id": "2e9b87929e44c00c",
+    "type": "json",
+    "z": "2e9b87929e44c001",
+    "name": "Parse location JSON",
+    "property": "payload",
+    "action": "",
+    "pretty": false,
+    "x": 390,
+    "y": 120,
+    "wires": [
+      [
+        "2e9b87929e44c00d"
+      ]
+    ]
+  },
+  {
+    "id": "2e9b87929e44c00d",
+    "type": "function",
+    "z": "2e9b87929e44c001",
+    "name": "Map actual firmware fields",
+    "func": "const p = msg.payload;\nif (!p || typeof p !== 'object' || Array.isArray(p)) {\n    node.warn('Location payload is not a JSON object');\n    return null;\n}\nfor (const key of ['latitude', 'longitude', 'speed']) {\n    if (typeof p[key] !== 'number' || !Number.isFinite(p[key])) {\n        node.warn('Location payload has missing or invalid numeric field: ' + key);\n        return null;\n    }\n}\nif (typeof p.locked !== 'boolean') {\n    node.warn('Location payload has missing or invalid boolean field: locked');\n    return null;\n}\nlet distance = p.distance;\nif (typeof distance !== 'number' || !Number.isFinite(distance) || distance < 0) {\n    const HOME_LAT = 22.0797, HOME_LON = 82.1391;\n    const R = 6371000.0, k = Math.PI / 180.0;\n    const x = (p.latitude - HOME_LAT) * k;\n    const y = (p.longitude - HOME_LON) * k;\n    const h = Math.sin(x / 2) * Math.sin(x / 2) +\n              Math.cos(HOME_LAT * k) * Math.cos(p.latitude * k) * Math.sin(y / 2) * Math.sin(y / 2);\n    distance = R * 2 * Math.atan2(Math.sqrt(Math.min(1, h)), Math.sqrt(Math.max(0, 1 - h)));\n}\nconst lat = { payload: p.latitude.toFixed(6) };\nconst lon = { payload: p.longitude.toFixed(6) };\nconst speed = { payload: p.speed };\nconst fromHome = { payload: distance.toFixed(2) + ' m' };\nconst geofence = { payload: distance <= 200 ? 'INSIDE (200 m radius)' : 'OUTSIDE (200 m radius)' };\nconst lock = { payload: p.locked ? 'LOCKED (SIMULATED)' : 'UNLOCKED (SIMULATED)' };\nconst chartLat = { topic: 'Latitude', payload: p.latitude };\nconst chartLon = { topic: 'Longitude', payload: p.longitude };\nreturn [lat, lon, speed, fromHome, geofence, lock, [chartLat, chartLon]];",
+    "outputs": 7,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 620,
+    "y": 120,
+    "wires": [
+      [
+        "2e9b87929e44c00e"
+      ],
+      [
+        "2e9b87929e44c00f"
+      ],
+      [
+        "2e9b87929e44c010"
+      ],
+      [
+        "2e9b87929e44c011"
+      ],
+      [
+        "2e9b87929e44c012"
+      ],
+      [
+        "2e9b87929e44c013"
+      ],
+      [
+        "2e9b87929e44c014"
+      ]
+    ]
+  },
+  {
+    "id": "2e9b87929e44c00e",
+    "type": "ui-text",
+    "z": "2e9b87929e44c001",
+    "group": "2e9b87929e44c006",
+    "order": 1,
+    "width": 6,
+    "height": 1,
+    "name": "Latitude",
+    "label": "Latitude",
+    "format": "{{msg.payload}}",
+    "layout": "row-spread",
+    "style": false,
+    "font": "",
+    "fontSize": 16,
+    "color": "",
+    "className": "",
+    "x": 860,
+    "y": 80,
+    "wires": []
+  },
+  {
+    "id": "2e9b87929e44c00f",
+    "type": "ui-text",
+    "z": "2e9b87929e44c001",
+    "group": "2e9b87929e44c006",
+    "order": 2,
+    "width": 6,
+    "height": 1,
+    "name": "Longitude",
+    "label": "Longitude",
+    "format": "{{msg.payload}}",
+    "layout": "row-spread",
+    "style": false,
+    "font": "",
+    "fontSize": 16,
+    "color": "",
+    "className": "",
+    "x": 860,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "id": "2e9b87929e44c010",
+    "type": "ui-gauge",
+    "z": "2e9b87929e44c001",
+    "name": "Speed",
+    "group": "2e9b87929e44c006",
+    "order": 3,
+    "width": 6,
+    "height": 3,
+    "gtype": "gauge-34",
+    "gstyle": "needle",
+    "value": "payload",
+    "valueType": "msg",
+    "title": "Vehicle Speed",
+    "alwaysShowTitle": true,
+    "units": "km/h",
+    "icon": "speedometer",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": "0",
+        "color": "#2e7d32",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": "80",
+        "color": "#f9a825",
+        "text": "",
+        "textType": "label"
+      },
+      {
+        "from": "120",
+        "color": "#c62828",
+        "text": "",
+        "textType": "label"
+      }
+    ],
+    "min": 0,
+    "max": "160",
+    "sizeThickness": 16,
+    "sizeGap": 4,
+    "sizeKeyThickness": 8,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "x": 860,
+    "y": 160,
+    "wires": []
+  },
+  {
+    "id": "2e9b87929e44c011",
+    "type": "ui-text",
+    "z": "2e9b87929e44c001",
+    "group": "2e9b87929e44c006",
+    "order": 4,
+    "width": 6,
+    "height": 1,
+    "name": "Distance from home",
+    "label": "Distance from home",
+    "format": "{{msg.payload}}",
+    "layout": "row-spread",
+    "style": false,
+    "font": "",
+    "fontSize": 16,
+    "color": "",
+    "className": "",
+    "x": 860,
+    "y": 220,
+    "wires": []
+  },
+  {
+    "id": "2e9b87929e44c012",
+    "type": "ui-text",
+    "z": "2e9b87929e44c001",
+    "group": "2e9b87929e44c007",
+    "order": 1,
+    "width": 6,
+    "height": 1,
+    "name": "Geofence status",
+    "label": "Geofence (200 m radius)",
+    "format": "{{msg.payload}}",
+    "layout": "row-spread",
+    "style": false,
+    "font": "",
+    "fontSize": 16,
+    "color": "",
+    "className": "",
+    "x": 860,
+    "y": 260,
+    "wires": []
+  },
+  {
+    "id": "2e9b87929e44c013",
+    "type": "ui-text",
+    "z": "2e9b87929e44c001",
+    "group": "2e9b87929e44c007",
+    "order": 2,
+    "width": 6,
+    "height": 1,
+    "name": "Lock status",
+    "label": "Engine lock status",
+    "format": "{{msg.payload}}",
+    "layout": "row-spread",
+    "style": false,
+    "font": "",
+    "fontSize": 16,
+    "color": "",
+    "className": "",
+    "x": 860,
+    "y": 300,
+    "wires": []
+  },
+  {
+    "id": "2e9b87929e44c014",
+    "type": "ui-chart",
+    "z": "2e9b87929e44c001",
+    "group": "2e9b87929e44c008",
+    "name": "GPS coordinate history",
+    "label": "Latitude and longitude history",
+    "order": 1,
+    "width": 12,
+    "height": 6,
+    "chartType": "line",
+    "category": "topic",
+    "categoryType": "msg",
+    "xAxisLabel": "Time",
+    "xAxisType": "time",
+    "xAxisProperty": "",
+    "xAxisPropertyType": "timestamp",
+    "xAxisFormat": "{HH}:{mm}:{ss}",
+    "xAxisFormatType": "{HH}:{mm}:{ss}",
+    "yAxisLabel": "Coordinate (degrees)",
+    "yAxisProperty": "payload",
+    "yAxisPropertyType": "msg",
+    "ymin": "",
+    "ymax": "",
+    "action": "append",
+    "stackSeries": false,
+    "pointShape": "circle",
+    "pointRadius": 4,
+    "showLegend": true,
+    "removeOlder": 1,
+    "removeOlderUnit": "3600",
+    "removeOlderPoints": "",
+    "colors": [
+      "#1565c0",
+      "#ef6c00",
+      "#2e7d32",
+      "#c62828",
+      "#6a1b9a"
+    ],
+    "widths": "",
+    "textColor": [
+      "#666666"
+    ],
+    "textColorDefault": true,
+    "gridColor": [
+      "#e5e5e5"
+    ],
+    "gridColorDefault": true,
+    "interpolation": "linear",
+    "className": "",
+    "x": 860,
+    "y": 340,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "2e9b87929e44c015",
+    "type": "ui-button",
+    "z": "2e9b87929e44c001",
+    "group": "2e9b87929e44c009",
+    "name": "LOCK",
+    "label": "LOCK",
+    "order": 1,
+    "width": 4,
+    "height": 1,
+    "emulateClick": false,
+    "icon": "lock",
+    "iconPosition": "left",
+    "payload": "LOCK",
+    "payloadType": "str",
+    "topic": "vehicle123/control",
+    "topicType": "str",
+    "buttonColor": "#c62828",
+    "textColor": "#ffffff",
+    "className": "",
+    "x": 180,
+    "y": 400,
+    "wires": [
+      [
+        "2e9b87929e44c018"
+      ]
+    ]
+  },
+  {
+    "id": "2e9b87929e44c016",
+    "type": "ui-button",
+    "z": "2e9b87929e44c001",
+    "group": "2e9b87929e44c009",
+    "name": "UNLOCK",
+    "label": "UNLOCK",
+    "order": 2,
+    "width": 4,
+    "height": 1,
+    "emulateClick": false,
+    "icon": "lock-open",
+    "iconPosition": "left",
+    "payload": "UNLOCK",
+    "payloadType": "str",
+    "topic": "vehicle123/control",
+    "topicType": "str",
+    "buttonColor": "#2e7d32",
+    "textColor": "#ffffff",
+    "className": "",
+    "x": 180,
+    "y": 440,
+    "wires": [
+      [
+        "2e9b87929e44c018"
+      ]
+    ]
+  },
+  {
+    "id": "2e9b87929e44c017",
+    "type": "ui-button",
+    "z": "2e9b87929e44c001",
+    "group": "2e9b87929e44c009",
+    "name": "CLEAR_ALERT",
+    "label": "CLEAR ALERT",
+    "order": 3,
+    "width": 4,
+    "height": 1,
+    "emulateClick": false,
+    "icon": "bell-off",
+    "iconPosition": "left",
+    "payload": "CLEAR_ALERT",
+    "payloadType": "str",
+    "topic": "vehicle123/control",
+    "topicType": "str",
+    "buttonColor": "#546e7a",
+    "textColor": "#ffffff",
+    "className": "",
+    "x": 180,
+    "y": 480,
+    "wires": [
+      [
+        "2e9b87929e44c018"
+      ]
+    ]
+  },
+  {
+    "id": "2e9b87929e44c018",
+    "type": "mqtt out",
+    "z": "2e9b87929e44c001",
+    "name": "Publish vehicle control",
+    "topic": "vehicle123/control",
+    "qos": "0",
+    "retain": "false",
+    "respTopic": "",
+    "contentType": "",
+    "userProps": "",
+    "correl": "",
+    "expiry": "",
+    "broker": "2e9b87929e44c002",
+    "x": 440,
+    "y": 440,
+    "wires": []
+  },
+  {
+    "id": "2e9b87929e44c019",
+    "type": "mqtt in",
+    "z": "2e9b87929e44c001",
+    "name": "Vehicle alerts",
+    "topic": "vehicle123/alert",
+    "qos": "1",
+    "datatype": "utf8",
+    "broker": "2e9b87929e44c002",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 180,
+    "y": 560,
+    "wires": [
+      [
+        "2e9b87929e44c01a"
+      ]
+    ]
+  },
+  {
+    "id": "2e9b87929e44c01a",
+    "type": "function",
+    "z": "2e9b87929e44c001",
+    "name": "Format alert text",
+    "func": "const text = typeof msg.payload === 'string' ? msg.payload : String(msg.payload);\nreturn [{ payload: text }, { payload: text }];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 390,
+    "y": 560,
+    "wires": [
+      [
+        "2e9b87929e44c01b"
+      ],
+      [
+        "2e9b87929e44c01c"
+      ]
+    ]
+  },
+  {
+    "id": "2e9b87929e44c01b",
+    "type": "ui-text",
+    "z": "2e9b87929e44c001",
+    "group": "2e9b87929e44c00a",
+    "order": 1,
+    "width": 6,
+    "height": 2,
+    "name": "Latest theft alert",
+    "label": "Latest alert",
+    "format": "{{msg.payload}}",
+    "layout": "row-spread",
+    "style": false,
+    "font": "",
+    "fontSize": 16,
+    "color": "",
+    "className": "",
+    "x": 640,
+    "y": 520,
+    "wires": []
+  },
+  {
+    "id": "2e9b87929e44c01c",
+    "type": "ui-notification",
+    "z": "2e9b87929e44c001",
+    "ui": "2e9b87929e44c003",
+    "position": "top right",
+    "color": "#c62828",
+    "displayTime": "8",
+    "showCountdown": true,
+    "allowDismiss": true,
+    "dismissText": "Dismiss",
+    "allowConfirm": false,
+    "confirmText": "",
+    "allowInput": false,
+    "inputLabel": "",
+    "inputType": "text",
+    "raw": false,
+    "colorDefault": false,
+    "outputs": 1,
+    "name": "",
+    "className": "",
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "2e9b87929e44c01d",
+    "type": "status",
+    "z": "2e9b87929e44c001",
+    "name": "MQTT connection status",
+    "scope": [
+      "2e9b87929e44c00b",
+      "2e9b87929e44c019"
+    ],
+    "uncaught": false,
+    "x": 190,
+    "y": 660,
+    "wires": [
+      [
+        "2e9b87929e44c01e"
+      ]
+    ]
+  },
+  {
+    "id": "2e9b87929e44c01e",
+    "type": "function",
+    "z": "2e9b87929e44c001",
+    "name": "Format MQTT status",
+    "func": "const status = msg.status || {};\nconst state = status.text || status.fill || 'unknown';\nconst source = msg.source && msg.source.name ? ' (' + msg.source.name + ')' : '';\nmsg.payload = String(state).toUpperCase() + source;\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 420,
+    "y": 660,
+    "wires": [
+      [
+        "2e9b87929e44c01f"
+      ]
+    ]
+  },
+  {
+    "id": "2e9b87929e44c01f",
+    "type": "ui-text",
+    "z": "2e9b87929e44c001",
+    "group": "2e9b87929e44c00a",
+    "order": 2,
+    "width": 6,
+    "height": 1,
+    "name": "MQTT status",
+    "label": "MQTT connection",
+    "format": "{{msg.payload}}",
+    "layout": "row-spread",
+    "style": false,
+    "font": "",
+    "fontSize": 16,
+    "color": "",
+    "className": "",
+    "x": 650,
+    "y": 660,
+    "wires": []
+  },
+  {
+    "id": "2e9b87929e44c020",
+    "type": "catch",
+    "z": "2e9b87929e44c001",
+    "name": "Catch malformed location JSON",
+    "scope": [
+      "2e9b87929e44c00c"
+    ],
+    "uncaught": false,
+    "x": 200,
+    "y": 720,
+    "wires": [
+      [
+        "2e9b87929e44c021"
+      ]
+    ]
+  },
+  {
+    "id": "2e9b87929e44c021",
+    "type": "debug",
+    "z": "2e9b87929e44c001",
+    "name": "Location JSON parse error",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 460,
+    "y": 720,
+    "wires": []
+  }
+]

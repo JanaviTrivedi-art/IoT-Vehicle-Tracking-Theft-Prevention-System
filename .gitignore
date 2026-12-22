@@ -1,0 +1,32 @@
+# PlatformIO build artifacts
+.pio/
+
+# VS Code local/generated files (keep extensions.json shared)
+.vscode/.browse.c_cpp.db*
+.vscode/c_cpp_properties.json
+.vscode/launch.json
+.vscode/ipch/
+.vscode/*.log
+
+# Node.js / Node-RED local & sensitive files
+node_modules/
+flows_cred.json
+.flows_cred.json*
+*.backup
+
+# Environment variables, keys & certificates
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+
+# Backups, logs & OS junk
+*.bak
+*.bak_*
+backup_*/
+*.log
+.DS_Store
+Thumbs.db

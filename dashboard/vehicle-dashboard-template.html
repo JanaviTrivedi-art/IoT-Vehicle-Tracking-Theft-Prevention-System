@@ -1,0 +1,182 @@
+<template>
+  <main class="vt-dashboard">
+    <header class="vt-header">
+      <div class="vt-brand">
+        <div class="vt-brand-mark" aria-hidden="true">V<span></span></div>
+        <div>
+          <p class="vt-eyebrow">SECURE MOBILITY NETWORK <span> / </span> INDIA · SIMULATION</p>
+          <h1>VEHICLE <strong>COMMAND</strong></h1>
+        </div>
+      </div>
+      <div class="vt-header-status">
+        <div class="vt-status-pill" :class="mqttConnected ? 'is-online' : 'is-offline'">
+          <i class="vt-status-dot"></i>
+          <span>BROKER</span>
+          <b>{{ mqttLabel }}</b>
+        </div>
+        <div class="vt-status-pill" :class="gpsTone">
+          <i class="vt-status-dot"></i>
+          <span>ESP32 LIVE</span>
+          <b>{{ gpsLabel }}</b>
+        </div>
+        <div class="vt-clock">{{ currentTime }}</div>
+      </div>
+    </header>
+
+    <div v-if="isCachedOrOffline" class="vt-live-banner">
+      <span class="vt-banner-dot"></span>
+      <span>{{ liveBannerText }}</span>
+    </div>
+
+    <section class="vt-metrics" aria-label="Vehicle telemetry">
+      <article class="vt-card vt-speed-card">
+        <div class="vt-card-head"><span>VEHICLE SPEED</span><span class="vt-card-icon">↗</span></div>
+        <div class="vt-speed-value">{{ speedText }}<small v-if="telemetry"> km/h</small></div>
+        <div class="vt-speed-track"><span :style="{ width: speedPercent + '%' }"></span></div>
+        <div class="vt-card-foot"><span>SIMULATED TELEMETRY</span><span>{{ telemetry ? (telemetry.locked ? 'HALTED (LOCKED)' : 'STREAMING') : 'AWAITING SIGNAL' }}</span></div>
+      </article>
+
+      <article class="vt-card">
+        <div class="vt-card-head"><span>LATITUDE</span><span class="vt-card-icon">⌖</span></div>
+        <div class="vt-metric-value">{{ latitudeText }}</div>
+        <div class="vt-card-foot"><span>GPS COORDINATE</span><span>{{ telemetry ? '° N/S' : 'NO FIX DATA' }}</span></div>
+      </article>
+
+      <article class="vt-card">
+        <div class="vt-card-head"><span>LONGITUDE</span><span class="vt-card-icon">⌖</span></div>
+        <div class="vt-metric-value">{{ longitudeText }}</div>
+        <div class="vt-card-foot"><span>GPS COORDINATE</span><span>{{ telemetry ? '° E/W' : 'NO FIX DATA' }}</span></div>
+      </article>
+
+      <article class="vt-card" :class="{ 'vt-card-danger': telemetry && telemetry.distance > geofenceRadius }">
+        <div class="vt-card-head"><span>DISTANCE FROM HOME</span><span class="vt-card-icon">◎</span></div>
+        <div class="vt-metric-value">{{ distanceText }}<small v-if="telemetry"> {{ distanceUnit }}</small></div>
+        <div class="vt-card-foot"><span>GEOFENCE RADIUS</span><span>{{ geofenceRadius }} M</span></div>
+      </article>
+    </section>
+
+    <section class="vt-main-grid">
+      <article class="vt-panel vt-map-panel">
+        <div class="vt-panel-heading">
+          <div>
+            <p class="vt-eyebrow">LIVE ASSET POSITION</p>
+            <h2>INDIA <span>TRACKING MAP</span></h2>
+          </div>
+          <div class="vt-map-actions">
+            <div class="vt-map-legend">
+              <span><i class="vt-legend-vehicle" :class="{ 'is-alert': isPerimeterAlert }"></i> VEHICLE</span>
+              <span><i class="vt-legend-home"></i> HOME + {{ geofenceRadius }} M</span>
+            </div>
+            <div class="vt-map-view-btns">
+              <button type="button" class="vt-map-btn" @click="focusIndia">INDIA</button>
+              <button type="button" class="vt-map-btn" @click="focusVehicle" :disabled="!telemetry">VEHICLE</button>
+            </div>
+          </div>
+        </div>
+        <div ref="mapElement" class="vt-map" role="application" aria-label="Interactive OpenStreetMap centered on India">
+          <div v-if="!telemetry" class="vt-map-wait">
+            <span class="vt-wait-crosshair">⌖</span>
+            <strong>AWAITING VEHICLE POSITION</strong>
+            <small>Map is centered on India. Vehicle marker appears when valid MQTT coordinates arrive on <code>vehicle123/location</code>.</small>
+          </div>
+          <div v-if="mapError" class="vt-map-error">{{ mapError }}</div>
+          <div class="vt-map-tag"><span class="vt-live-dot" :class="{ 'is-alert': isPerimeterAlert }"></span> INDIA / {{ telemetry ? (isPerimeterAlert ? 'GEOFENCE ALERT' : 'LIVE TRACK') : 'MAP READY' }}</div>
+        </div>
+        <div class="vt-map-footer">
+          <span>HOME CONFIG <b>{{ home.latitude.toFixed(4) }}, {{ home.longitude.toFixed(4) }}</b></span>
+          <span>POSITION AGE <b>{{ ageText }}</b></span>
+          <span class="vt-map-attribution">© OpenStreetMap contributors</span>
+        </div>
+      </article>
+
+      <aside class="vt-side-stack">
+        <article class="vt-panel vt-security-panel">
+          <div class="vt-panel-heading">
+            <div><p class="vt-eyebrow">PERIMETER MONITOR</p><h2>SECURITY <span>STATUS</span></h2></div>
+            <span class="vt-shield" :class="alertActive || isPerimeterAlert ? 'is-alert' : 'is-secure'">{{ alertActive || isPerimeterAlert ? '!' : '✓' }}</span>
+          </div>
+          <div class="vt-security-row">
+            <span class="vt-row-icon">◉</span>
+            <div><small>GEOFENCE</small><strong :class="geofenceTone">{{ geofenceLabel }}</strong></div>
+            <span class="vt-row-meta">{{ geofenceRadius }} M</span>
+          </div>
+          <div class="vt-security-row">
+            <span class="vt-row-icon">▣</span>
+            <div><small>ENGINE LOCK (SIMULATION)</small><strong :class="lockedTone">{{ lockLabel }}</strong></div>
+            <span class="vt-row-meta">{{ telemetry ? 'RELAY DEMO' : 'NO DATA' }}</span>
+          </div>
+          <div class="vt-security-row">
+            <span class="vt-row-icon">⚠</span>
+            <div><small>THEFT ALERT</small><strong :class="alertActive ? 'vt-danger' : 'vt-good'">{{ alertLabel }}</strong></div>
+            <span class="vt-row-meta">{{ alerts.length }} LOGGED</span>
+          </div>
+          <div class="vt-command-block">
+            <div class="vt-command-title"><span>REMOTE CONTROLS (SIMULATION)</span><small>MQTT / vehicle123/control</small></div>
+            <div class="vt-command-buttons">
+              <button class="vt-command vt-lock" type="button" @click="sendCommand('LOCK')"><span>▣</span> LOCK</button>
+              <button class="vt-command vt-unlock" type="button" @click="sendCommand('UNLOCK')"><span>◇</span> UNLOCK</button>
+              <button class="vt-command vt-clear" type="button" @click="sendCommand('CLEAR_ALERT')"><span>×</span> CLEAR ALERT</button>
+            </div>
+            <div v-if="lastCommand" class="vt-command-feedback">
+              LAST CMD: <b>{{ lastCommand.name }}</b> · {{ lastCommand.time }} (sent to broker)
+            </div>
+            <p class="vt-sim-note">
+              Simulation only: controls a low-voltage demo relay in Wokwi, not a real vehicle immobilizer.
+            </p>
+          </div>
+        </article>
+
+        <article class="vt-panel vt-alert-panel">
+          <div class="vt-panel-heading">
+            <div><p class="vt-eyebrow">EVENT MONITOR</p><h2>RECENT <span>ALERTS</span></h2></div>
+            <span class="vt-count">{{ alerts.length.toString().padStart(2, '0') }}</span>
+          </div>
+          <div v-if="!alerts.length" class="vt-empty">NO ALERT MESSAGES RECEIVED</div>
+          <ol v-else class="vt-event-list">
+            <li v-for="(alert, index) in alerts" :key="alert.id" :class="{ 'is-cleared': alert.cleared }">
+              <i class="vt-event-mark">{{ alert.cleared ? '✓' : '!' }}</i>
+              <div><strong>{{ alert.text }}</strong><small>{{ alert.time }} · MQTT ALERT TOPIC</small></div>
+              <span class="vt-event-index">{{ (index + 1).toString().padStart(2, '0') }}</span>
+            </li>
+          </ol>
+        </article>
+      </aside>
+    </section>
+
+    <section class="vt-panel vt-trip-panel">
+      <div class="vt-panel-heading">
+        <div><p class="vt-eyebrow">RECEIVED MQTT POINTS · CACHED IN NODE-RED</p><h2>TRIP <span>HISTORY</span></h2></div>
+        <span class="vt-count">{{ tripHistory.length.toString().padStart(2, '0') }}</span>
+      </div>
+      <div v-if="!tripHistory.length" class="vt-empty">NO LOCATION HISTORY YET · WAITING FOR VEHICLE DATA</div>
+      <div v-else class="vt-trip-table-wrap">
+        <div class="vt-trip-table">
+          <div class="vt-trip-head">
+            <span>POINT</span>
+            <span>RECEIVED</span>
+            <span>LATITUDE</span>
+            <span>LONGITUDE</span>
+            <span>SPEED</span>
+            <span>DISTANCE</span>
+            <span>GEOFENCE</span>
+          </div>
+          <div v-for="(point, index) in tripHistory" :key="point.id" class="vt-trip-row">
+            <span class="vt-trip-point"><i></i>{{ (tripHistory.length - index).toString().padStart(2, '0') }}</span>
+            <span>{{ point.time }}</span>
+            <span>{{ formatCoordinate(point.latitude) }}</span>
+            <span>{{ formatCoordinate(point.longitude) }}</span>
+            <span>{{ formatSpeed(point.speed) }}</span>
+            <span>{{ formatDistance(point.distance) }}</span>
+            <span :class="point.distance <= geofenceRadius ? 'vt-badge-in' : 'vt-badge-out'">
+              {{ point.distance <= geofenceRadius ? 'INSIDE' : 'OUTSIDE' }}
+            </span>
+          </div>
+        </div>
+      </div>
+      <footer class="vt-footer">
+        <span>TELEMETRY SOURCE <b>vehicle123/location</b> · BROKER <b>broker.hivemq.com:1883</b></span>
+        <span>DEMO ONLY: SIMULATED GPS &amp; RELAY — NOT A REAL VEHICLE IMMOBILIZER</span>
+      </footer>
+    </section>
+  </main>
+</template>
